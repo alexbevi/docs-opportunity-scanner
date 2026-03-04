@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Size as ButtonSize, Variant as ButtonVariant } from "@leafygreen-ui/button";
+
+import { LgButton } from "@/components/leafygreen-compat";
 
 export function AckAlertButton({ alertId, disabled }: { alertId: string; disabled?: boolean }) {
   const router = useRouter();
@@ -20,8 +23,16 @@ export function AckAlertButton({ alertId, disabled }: { alertId: string; disable
   }
 
   return (
-    <button type="button" className="secondary" onClick={onClick} disabled={disabled || loading}>
-      {loading ? "Saving..." : "Acknowledge"}
-    </button>
+    <LgButton
+      type="button"
+      size={ButtonSize.Small}
+      variant={ButtonVariant.Default}
+      onClick={onClick}
+      disabled={disabled || loading}
+      isLoading={loading}
+      loadingText="Saving..."
+    >
+      Acknowledge
+    </LgButton>
   );
 }

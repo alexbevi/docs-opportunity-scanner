@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SnapshotContentTabs } from "@/components/snapshot-content-tabs";
+import { StatusBadge } from "@/components/status-badge";
+import { UiCard } from "@/components/ui-card";
 import { DEFAULT_COMPETITOR_IDS, PRIMARY_TECH_ID } from "@/lib/constants";
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 import { parseObjectId } from "@/lib/api/validation";
@@ -45,9 +48,11 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
     .limit(20)
     .toArray();
 
+  const snapshotMarkdown = snapshot.markdown.slice(0, 20000);
+
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <section className="card grid" style={{ gap: 10 }}>
+      <UiCard as="section" className="grid" style={{ gap: 10 }}>
         <div>
           <Link href={`/sites/${siteId}`}>Back to site</Link>
         </div>
@@ -62,7 +67,7 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
           <div className="metric-box">
             <span className="muted">Classification</span>
             <span className="metric-value" style={{ fontSize: 18 }}>
-              {snapshot.classification}
+              <StatusBadge value={snapshot.classification} context="classification" />
             </span>
           </div>
           <div className="metric-box">
@@ -82,9 +87,9 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
             <span className="metric-value">{snapshot.diff.changed ? "Yes" : "No"}</span>
           </div>
         </div>
-      </section>
+      </UiCard>
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Mention Counts</h2>
         <div className="table-wrap">
           <table>
@@ -106,9 +111,9 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
             </tbody>
           </table>
         </div>
-      </section>
+      </UiCard>
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Relevant Excerpts</h2>
         {snapshot.excerpts.length === 0 ? <p className="muted">No excerpts captured.</p> : null}
         <div className="grid" style={{ gap: 10 }}>
@@ -119,9 +124,9 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
             </article>
           ))}
         </div>
-      </section>
+      </UiCard>
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Snapshot History</h2>
         <div className="table-wrap">
           <table>
@@ -145,12 +150,12 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
             </tbody>
           </table>
         </div>
-      </section>
+      </UiCard>
 
-      <section className="card">
-        <h2 className="card-title">Markdown Snapshot</h2>
-        <pre>{snapshot.markdown.slice(0, 20000)}</pre>
-      </section>
+      <UiCard as="section">
+        <h2 className="card-title">Snapshot Content</h2>
+        <SnapshotContentTabs markdown={snapshotMarkdown} />
+      </UiCard>
     </div>
   );
 }

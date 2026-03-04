@@ -2,7 +2,13 @@ import { ensureIndexes } from "@/lib/db/indexes";
 import { env } from "@/lib/env";
 import { ensureGlobalRuleset } from "@/lib/rules/defaults";
 import { processScanJob } from "@/lib/worker/process-job";
-import { claimNextPendingJob, markJobComplete } from "@/lib/worker/queue";
+import {
+  countRunningJobs,
+  claimNextPendingJob,
+  markJobComplete,
+  recoverStaleRunningJobs,
+  touchRunningJob
+} from "@/lib/worker/queue";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,20 +20,86 @@ async function handleOneJob(): Promise<boolean> {
     return false;
   }
 
+  const jobId = job._id.toHexString();
+  const siteId = job.siteId.toHexString();
+  const startedAt = Date.now();
+  let lastProgressLogAt = 0;
+  let lastHeartbeatAt = 0;
+  let lastLoggedProcessed = -1;
+
+  console.info(`[worker] Claimed job ${jobId} for site ${siteId} (${job.trigger})`);
+
+  const writeHeartbeat = async (force: boolean): Promise<void> => {
+    const now = Date.now();
+    if (!force && now - lastHeartbeatAt < env.WORKER_HEARTBEAT_INTERVAL_MS / 2) {
+      return;
+    }
+
+    await touchRunningJob(job._id!);
+    lastHeartbeatAt = now;
+  };
+
+  const heartbeatTimer = setInterval(() => {
+    void writeHeartbeat(true).catch((error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[worker] Heartbeat failed for job ${jobId}: ${message}`);
+    });
+  }, env.WORKER_HEARTBEAT_INTERVAL_MS);
+
   try {
-    await processScanJob(job);
+    const run = await processScanJob(job, {
+      onProgress: async (progress) => {
+        await writeHeartbeat(false);
+
+        const now = Date.now();
+        const shouldLog =
+          progress.pagesProcessed >= progress.pagesDiscovered ||
+          progress.pagesProcessed !== lastLoggedProcessed &&
+            (progress.pagesProcessed % 10 === 0 || now - lastProgressLogAt >= env.WORKER_PROGRESS_LOG_INTERVAL_MS);
+
+        if (!shouldLog) {
+          return;
+        }
+
+        const progressUrl = progress.currentUrl ? ` · ${progress.currentUrl}` : "";
+        console.info(
+          `[worker] Job ${jobId} progress: ${progress.pagesProcessed}/${progress.pagesDiscovered} processed, ` +
+            `${progress.pagesRelevant} relevant, ${progress.pagesErrored} errors${progressUrl}`
+        );
+
+        lastLoggedProcessed = progress.pagesProcessed;
+        lastProgressLogAt = now;
+      }
+    });
+
     await markJobComplete(job._id, "succeeded");
+    const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+    console.info(
+      `[worker] Job ${jobId} completed in ${elapsedSeconds}s ` +
+        `(${run.pagesProcessed}/${run.pagesDiscovered} processed, ${run.pagesRelevant} relevant, ${run.pagesErrored} errors)`
+    );
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await markJobComplete(job._id, "failed", message);
+    const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+    console.error(`[worker] Job ${jobId} failed in ${elapsedSeconds}s: ${message}`);
     return true;
+  } finally {
+    clearInterval(heartbeatTimer);
   }
 }
 
 export async function runWorkerCycle(): Promise<number> {
   await ensureIndexes();
   await ensureGlobalRuleset();
+
+  const recovered = await recoverStaleRunningJobs(env.WORKER_STALE_JOB_THRESHOLD_MS);
+  if (recovered.staleJobsFailed > 0 || recovered.replacementJobsQueued > 0 || recovered.runsCancelled > 0) {
+    console.warn(
+      `[worker] Recovered stale jobs: failed=${recovered.staleJobsFailed}, queued replacements=${recovered.replacementJobsQueued}, cancelled stale runs=${recovered.runsCancelled}`
+    );
+  }
 
   let processed = 0;
 
@@ -42,8 +114,41 @@ export async function runWorkerCycle(): Promise<number> {
 }
 
 export async function runWorkerLoop(): Promise<void> {
+  console.info(
+    `[worker] Starting loop (poll=${env.WORKER_POLL_INTERVAL_MS}ms, concurrency=${env.WORKER_CONCURRENCY}, ` +
+      `staleThreshold=${env.WORKER_STALE_JOB_THRESHOLD_MS}ms)`
+  );
+
+  let idleCycles = 0;
+  let waitingCycles = 0;
+
   while (true) {
-    await runWorkerCycle();
+    const processed = await runWorkerCycle();
+
+    if (processed > 0) {
+      idleCycles = 0;
+      waitingCycles = 0;
+      console.info(`[worker] Cycle complete: processed ${processed} job(s)`);
+    } else {
+      const runningJobs = await countRunningJobs();
+
+      if (runningJobs > 0) {
+        idleCycles = 0;
+        waitingCycles += 1;
+        if (waitingCycles === 1 || waitingCycles % env.WORKER_IDLE_LOG_INTERVAL_CYCLES === 0) {
+          console.info(
+            `[worker] Waiting: no claimable pending jobs for this worker (${runningJobs} job(s) already running)`
+          );
+        }
+      } else {
+        waitingCycles = 0;
+        idleCycles += 1;
+        if (idleCycles === 1 || idleCycles % env.WORKER_IDLE_LOG_INTERVAL_CYCLES === 0) {
+          console.info(`[worker] Idle: no pending jobs (idleCycles=${idleCycles})`);
+        }
+      }
+    }
+
     await sleep(env.WORKER_POLL_INTERVAL_MS);
   }
 }

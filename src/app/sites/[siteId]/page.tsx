@@ -11,6 +11,8 @@ import {
 } from "@/components/trend-charts";
 import { RulesetEditor } from "@/components/ruleset-editor";
 import { RunSiteButton } from "@/components/run-site-button";
+import { StatusBadge } from "@/components/status-badge";
+import { UiCard } from "@/components/ui-card";
 import { DEFAULT_COMPETITOR_IDS, PRIMARY_TECH_ID } from "@/lib/constants";
 import {
   getAlertsCollection,
@@ -26,6 +28,23 @@ import { ensureGlobalRuleset } from "@/lib/rules/defaults";
 
 export const dynamic = "force-dynamic";
 
+interface LiveRunProgressPayload {
+  status: "running" | "succeeded" | "failed" | "cancelled";
+  startedAt: string;
+  finishedAt?: string | null;
+  pagesDiscovered: number;
+  pagesFetched: number;
+  pagesProcessed: number;
+  pagesRelevant: number;
+  pagesChanged: number;
+  pagesErrored: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+    relevantPageRate: number;
+  };
+}
+
 interface PageProps {
   params: Promise<{ siteId: string }>;
   searchParams: Promise<{
@@ -38,6 +57,46 @@ interface PageProps {
 
 function competitorTotal(mentionCounts: Record<string, number>): number {
   return DEFAULT_COMPETITOR_IDS.reduce((sum, techId) => sum + (mentionCounts[techId] ?? 0), 0);
+}
+
+function toLiveRunProgressPayload(run: {
+  status: "running" | "succeeded" | "failed" | "cancelled";
+  startedAt: string | Date;
+  finishedAt?: string | Date | null;
+  pagesDiscovered: number;
+  pagesFetched: number;
+  pagesProcessed: number;
+  pagesRelevant: number;
+  pagesChanged: number;
+  pagesErrored: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+    relevantPageRate: number;
+  };
+} | null): LiveRunProgressPayload | null {
+  if (!run) {
+    return null;
+  }
+
+  return {
+    status: run.status,
+    startedAt: new Date(run.startedAt).toISOString(),
+    finishedAt: run.finishedAt ? new Date(run.finishedAt).toISOString() : null,
+    pagesDiscovered: run.pagesDiscovered,
+    pagesFetched: run.pagesFetched,
+    pagesProcessed: run.pagesProcessed,
+    pagesRelevant: run.pagesRelevant,
+    pagesChanged: run.pagesChanged,
+    pagesErrored: run.pagesErrored,
+    summaryMetrics: run.summaryMetrics
+      ? {
+          totalPages: run.summaryMetrics.totalPages,
+          totalRelevantPages: run.summaryMetrics.totalRelevantPages,
+          relevantPageRate: run.summaryMetrics.relevantPageRate
+        }
+      : undefined
+  };
 }
 
 export default async function SiteDetailPage({ params, searchParams }: PageProps) {
@@ -143,7 +202,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
 
   return (
     <div className="grid" style={{ gap: 16 }}>
-      <section className="card grid" style={{ gap: 12 }}>
+      <UiCard as="section" className="grid" style={{ gap: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ margin: 0 }}>{site.name}</h1>
@@ -191,12 +250,14 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
             <span className="metric-value">{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</span>
           </div>
         </div>
-      </section>
+      </UiCard>
 
-      {site._id ? <LiveRunProgress siteId={site._id.toHexString()} initialRun={latestRun ?? null} /> : null}
+      {site._id ? (
+        <LiveRunProgress siteId={site._id.toHexString()} initialRun={toLiveRunProgressPayload(latestRun)} />
+      ) : null}
 
       {latestRun ? (
-        <section className="card grid" style={{ gap: 12 }}>
+        <UiCard as="section" className="grid" style={{ gap: 12 }}>
           <h2 className="card-title">Latest Match Details</h2>
           <div className="grid grid-2">
             <div>
@@ -262,24 +323,24 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
               </div>
             </div>
           </div>
-        </section>
+        </UiCard>
       ) : null}
 
       <section className="grid grid-2">
-        <article className="card">
+        <UiCard as="article">
           <h2 className="card-title">Mention Trend (Per Run)</h2>
           <MentionTrendChart data={runSeries} />
-        </article>
-        <article className="card">
+        </UiCard>
+        <UiCard as="article">
           <h2 className="card-title">Coverage Trend (Daily)</h2>
           <CoverageTrendChart data={dailySeries} />
-        </article>
+        </UiCard>
       </section>
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Classification Trend</h2>
         <ClassificationTrendChart data={runSeries} />
-      </section>
+      </UiCard>
 
       <RulesetEditor
         siteId={siteId}
@@ -288,7 +349,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
         expressionRules={activeRuleset.expressionRules}
       />
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Open Alerts</h2>
         <div className="table-wrap">
           <table>
@@ -307,7 +368,9 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                 <tr key={alert._id?.toHexString()}>
                   <td>{new Date(alert.createdAt).toLocaleString()}</td>
                   <td>{alert.type}</td>
-                  <td>{alert.severity}</td>
+                  <td>
+                    <StatusBadge value={alert.severity} context="severity" />
+                  </td>
                   <td>{alert.title}</td>
                   <td>{alert.details}</td>
                   <td>
@@ -325,9 +388,9 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
             </tbody>
           </table>
         </div>
-      </section>
+      </UiCard>
 
-      <section className="card grid" style={{ gap: 12 }}>
+      <UiCard as="section" className="grid" style={{ gap: 12 }}>
         <h2 className="card-title">Page Drilldown</h2>
 
         <form method="GET" className="form-grid">
@@ -398,7 +461,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                     </div>
                   </td>
                   <td>
-                    <span className={`badge ${snapshot.classification}`}>{snapshot.classification}</span>
+                    <StatusBadge value={snapshot.classification} context="classification" />
                   </td>
                   <td>{snapshot.mentionCounts[PRIMARY_TECH_ID] ?? 0}</td>
                   <td>{competitorTotal(snapshot.mentionCounts)}</td>
@@ -416,7 +479,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
             </tbody>
           </table>
         </div>
-      </section>
+      </UiCard>
     </div>
   );
 }

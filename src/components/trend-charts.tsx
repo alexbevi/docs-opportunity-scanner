@@ -1,5 +1,6 @@
 "use client";
 
+import { CSSProperties } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -27,10 +28,17 @@ interface ClassificationPoint {
   absent: number;
 }
 
+const chartContainerStyle: CSSProperties = {
+  width: "100%",
+  minWidth: 0,
+  height: 260,
+  minHeight: 260
+};
+
 export function MentionTrendChart({ data }: { data: TrendPoint[] }) {
   return (
-    <div style={{ width: "100%", height: 260 }}>
-      <ResponsiveContainer>
+    <div style={chartContainerStyle}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
         <LineChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="label" />
@@ -53,8 +61,8 @@ export function MentionTrendChart({ data }: { data: TrendPoint[] }) {
 
 export function CoverageTrendChart({ data }: { data: TrendPoint[] }) {
   return (
-    <div style={{ width: "100%", height: 260 }}>
-      <ResponsiveContainer>
+    <div style={chartContainerStyle}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
         <AreaChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="label" />
@@ -77,8 +85,8 @@ export function CoverageTrendChart({ data }: { data: TrendPoint[] }) {
 
 export function ClassificationTrendChart({ data }: { data: ClassificationPoint[] }) {
   return (
-    <div style={{ width: "100%", height: 260 }}>
-      <ResponsiveContainer>
+    <div style={chartContainerStyle}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={260}>
         <AreaChart data={data}>
           <CartesianGrid strokeDasharray="3 3" />
           <XAxis dataKey="label" />

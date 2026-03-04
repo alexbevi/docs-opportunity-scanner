@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Variant as BannerVariant } from "@leafygreen-ui/banner";
+import { Size as ButtonSize, Variant as ButtonVariant } from "@leafygreen-ui/button";
+
+import { LgBanner, LgButton } from "@/components/leafygreen-compat";
 
 export function PurgeSiteButton({ siteId }: { siteId: string }) {
   const router = useRouter();
@@ -39,11 +43,23 @@ export function PurgeSiteButton({ siteId }: { siteId: string }) {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <button type="button" className="secondary" onClick={onClick} disabled={loading}>
-        {loading ? "Purging..." : "Purge"}
-      </button>
-      {error ? <span style={{ color: "var(--danger)", fontSize: 12 }}>{error}</span> : null}
+    <div className="button-stack">
+      <LgButton
+        type="button"
+        size={ButtonSize.Small}
+        variant={ButtonVariant.DangerOutline}
+        onClick={onClick}
+        disabled={loading}
+        isLoading={loading}
+        loadingText="Purging..."
+      >
+        Purge
+      </LgButton>
+      {error ? (
+        <LgBanner variant={BannerVariant.Danger} className="inline-banner">
+          {error}
+        </LgBanner>
+      ) : null}
     </div>
   );
 }

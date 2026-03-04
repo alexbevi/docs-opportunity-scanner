@@ -4,10 +4,50 @@ import { PurgeSiteButton } from "@/components/purge-site-button";
 import { SiteCreateForm } from "@/components/site-create-form";
 import { RunSiteButton } from "@/components/run-site-button";
 import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
+import { UiCard } from "@/components/ui-card";
 import { getAlertsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 
 export const dynamic = "force-dynamic";
+
+interface InlineRunPayload {
+  status: "running" | "succeeded" | "failed" | "cancelled";
+  pagesDiscovered: number;
+  pagesProcessed: number;
+  pagesRelevant: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+  };
+}
+
+function toInlineRunPayload(run: {
+  status: "running" | "succeeded" | "failed" | "cancelled";
+  pagesDiscovered: number;
+  pagesProcessed: number;
+  pagesRelevant: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+  };
+} | null): InlineRunPayload | null {
+  if (!run) {
+    return null;
+  }
+
+  return {
+    status: run.status,
+    pagesDiscovered: run.pagesDiscovered,
+    pagesProcessed: run.pagesProcessed,
+    pagesRelevant: run.pagesRelevant,
+    summaryMetrics: run.summaryMetrics
+      ? {
+          totalPages: run.summaryMetrics.totalPages,
+          totalRelevantPages: run.summaryMetrics.totalRelevantPages
+        }
+      : undefined
+  };
+}
 
 async function getDashboardRows() {
   await ensureAppSetup();
@@ -50,7 +90,7 @@ export default async function HomePage() {
     <div className="grid" style={{ gap: 16 }}>
       <SiteCreateForm />
 
-      <section className="card">
+      <UiCard as="section">
         <h2 className="card-title">Tracked Sites</h2>
         <div className="table-wrap">
           <table>
@@ -81,7 +121,9 @@ export default async function HomePage() {
                   </td>
                   <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
                   <td>
-                    {site._id ? <SiteRunProgressInline siteId={site._id.toHexString()} initialRun={latestRun ?? null} /> : null}
+                    {site._id ? (
+                      <SiteRunProgressInline siteId={site._id.toHexString()} initialRun={toInlineRunPayload(latestRun)} />
+                    ) : null}
                   </td>
                   <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
                   <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
@@ -104,7 +146,7 @@ export default async function HomePage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </UiCard>
     </div>
   );
 }

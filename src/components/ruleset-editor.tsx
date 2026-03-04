@@ -1,7 +1,11 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Variant as BannerVariant } from "@leafygreen-ui/banner";
+import { Variant as ButtonVariant } from "@leafygreen-ui/button";
+
+import { LgBanner, LgBody, LgButton, LgCard, LgH2, LgTextArea, LgTextInput } from "@/components/leafygreen-compat";
 
 interface ExpressionRuleInput {
   id: string;
@@ -23,20 +27,23 @@ export function RulesetEditor({ siteId, source, competitors, expressionRules }: 
   const [error, setError] = useState<string | null>(null);
 
   const initialRulesJson = useMemo(() => JSON.stringify(expressionRules, null, 2), [expressionRules]);
+  const [competitorsText, setCompetitorsText] = useState(() => competitors.join(", "));
+  const [rulesJsonText, setRulesJsonText] = useState(() => initialRulesJson);
+
+  useEffect(() => {
+    setCompetitorsText(competitors.join(", "));
+    setRulesJsonText(initialRulesJson);
+  }, [competitors, initialRulesJson]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError(null);
 
-    const formData = new FormData(event.currentTarget);
-    const competitorsRaw = String(formData.get("competitors") ?? "");
-    const rulesJson = String(formData.get("rulesJson") ?? "[]");
-
     try {
-      const parsedRules = JSON.parse(rulesJson) as ExpressionRuleInput[];
+      const parsedRules = JSON.parse(rulesJsonText) as ExpressionRuleInput[];
       const payload = {
-        competitors: competitorsRaw
+        competitors: competitorsText
           .split(",")
           .map((value) => value.trim().toLowerCase())
           .filter(Boolean),
@@ -65,25 +72,38 @@ export function RulesetEditor({ siteId, source, competitors, expressionRules }: 
   }
 
   return (
-    <form onSubmit={onSubmit} className="card grid" style={{ gap: 10 }}>
-      <h2 className="card-title">Keyword Rules</h2>
-      <p className="muted" style={{ margin: 0 }}>
-        Active source: <strong>{source === "site" ? "Site Override" : "Global Default"}</strong>
-      </p>
-      <div>
-        <label htmlFor="competitors">Competitor IDs (comma-separated)</label>
-        <input id="competitors" name="competitors" defaultValue={competitors.join(", ")} />
-      </div>
-      <div>
-        <label htmlFor="rulesJson">Expression Rules (JSON array)</label>
-        <textarea id="rulesJson" name="rulesJson" rows={12} defaultValue={initialRulesJson} />
-      </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <button type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save Site Rules"}
-        </button>
-        {error ? <span style={{ color: "var(--danger)" }}>{error}</span> : null}
-      </div>
-    </form>
+    <LgCard as="section" className="lg-card">
+      <form onSubmit={onSubmit} className="grid" style={{ gap: 12 }}>
+        <LgH2 className="card-title">Keyword Rules</LgH2>
+        <LgBody className="muted" style={{ margin: 0 }}>
+          Active source: <strong>{source === "site" ? "Site Override" : "Global Default"}</strong>
+        </LgBody>
+        <LgTextInput
+          id="competitors"
+          label="Competitor IDs (comma-separated)"
+          value={competitorsText}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => setCompetitorsText(event.currentTarget.value)}
+        />
+        <LgTextArea
+          id="rulesJson"
+          label="Expression Rules (JSON array)"
+          rows={14}
+          value={rulesJsonText}
+          onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setRulesJsonText(event.currentTarget.value)}
+        />
+        {error ? <LgBanner variant={BannerVariant.Danger}>{error}</LgBanner> : null}
+        <div className="form-actions form-actions-left">
+          <LgButton
+            type="submit"
+            variant={ButtonVariant.Primary}
+            isLoading={saving}
+            loadingText="Saving..."
+            disabled={saving}
+          >
+            Save Site Rules
+          </LgButton>
+        </div>
+      </form>
+    </LgCard>
   );
 }

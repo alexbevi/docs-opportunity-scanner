@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Size as ProgressSize, Variant as ProgressVariant } from "@leafygreen-ui/progress-bar";
+
+import { LgProgressBar } from "@/components/leafygreen-compat";
+import { StatusBadge } from "@/components/status-badge";
 
 interface InlineRunData {
   status: "running" | "succeeded" | "failed" | "cancelled";
@@ -61,17 +65,27 @@ export function SiteRunProgressInline({ siteId, initialRun }: { siteId: string; 
 
   const totalPages = run.summaryMetrics?.totalPages ?? run.pagesDiscovered;
   const relevantPages = run.summaryMetrics?.totalRelevantPages ?? run.pagesRelevant;
+  const progressVariant =
+    run.status === "failed" || run.status === "cancelled"
+      ? ProgressVariant.Error
+      : run.status === "succeeded"
+        ? ProgressVariant.Success
+        : ProgressVariant.Info;
 
   return (
-    <div style={{ minWidth: 180 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
-        <span>{run.status}</span>
-        <span>{progressPct}%</span>
+    <div className="inline-progress">
+      <div className="inline-progress-head">
+        <StatusBadge value={run.status} context="run" />
       </div>
-      <div className="progress-track" style={{ height: 8, marginTop: 4 }}>
-        <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-      </div>
-      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+      <LgProgressBar
+        aria-label="Site scan progress"
+        size={ProgressSize.Small}
+        value={progressPct}
+        maxValue={100}
+        formatValue="percentage"
+        variant={progressVariant}
+      />
+      <div className="muted inline-progress-meta">
         {run.pagesProcessed}/{run.pagesDiscovered} processed · {relevantPages}/{totalPages} relevant
       </div>
     </div>

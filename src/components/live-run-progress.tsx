@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Variant as BannerVariant } from "@leafygreen-ui/banner";
+import { Variant as ProgressVariant } from "@leafygreen-ui/progress-bar";
+
+import { LgBanner, LgCard, LgH2, LgProgressBar } from "@/components/leafygreen-compat";
+import { StatusBadge } from "@/components/status-badge";
 
 interface RunSummary {
   totalPages: number;
@@ -26,6 +31,20 @@ function toPercent(processed: number, total: number): number {
     return 0;
   }
   return Math.max(0, Math.min(100, Math.round((processed / total) * 100)));
+}
+
+function formatUtcTimestamp(value: string | Date | null | undefined): string {
+  if (!value) {
+    return "Unknown";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown";
+  }
+
+  const iso = date.toISOString();
+  return `${iso.slice(0, 19).replace("T", " ")} UTC`;
 }
 
 export function LiveRunProgress({
@@ -83,30 +102,39 @@ export function LiveRunProgress({
 
   if (!run) {
     return (
-      <div className="card">
-        <h2 className="card-title">Live Scrape Progress</h2>
+      <LgCard as="section" className="lg-card">
+        <LgH2 className="card-title">Live Scrape Progress</LgH2>
         <p className="muted" style={{ margin: 0 }}>
           No run has started yet.
         </p>
-      </div>
+      </LgCard>
     );
   }
 
+  const progressVariant =
+    run.status === "failed" || run.status === "cancelled"
+      ? ProgressVariant.Error
+      : run.status === "succeeded"
+        ? ProgressVariant.Success
+        : ProgressVariant.Info;
+
   return (
-    <div className="card grid" style={{ gap: 10 }}>
-      <h2 className="card-title">Live Scrape Progress</h2>
+    <LgCard as="section" className="lg-card grid" style={{ gap: 10 }}>
+      <LgH2 className="card-title">Live Scrape Progress</LgH2>
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <span className={`badge ${run.status === "running" ? "comparative" : run.status === "succeeded" ? "exclusive" : "absent"}`}>
-          {run.status}
-        </span>
-        <span className="muted">Started: {new Date(run.startedAt).toLocaleString()}</span>
-        {run.finishedAt ? <span className="muted">Finished: {new Date(run.finishedAt).toLocaleString()}</span> : null}
+      <div className="status-row">
+        <StatusBadge value={run.status} context="run" />
+        <span className="muted">Started: {formatUtcTimestamp(run.startedAt)}</span>
+        {run.finishedAt ? <span className="muted">Finished: {formatUtcTimestamp(run.finishedAt)}</span> : null}
       </div>
 
-      <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
-        <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-      </div>
+      <LgProgressBar
+        aria-label="Live scrape progress"
+        value={progressPct}
+        maxValue={100}
+        formatValue="percentage"
+        variant={progressVariant}
+      />
 
       <div className="metrics-row">
         <div className="metric-box">
@@ -133,7 +161,7 @@ export function LiveRunProgress({
         </div>
       </div>
 
-      {error ? <span style={{ color: "var(--danger)" }}>{error}</span> : null}
-    </div>
+      {error ? <LgBanner variant={BannerVariant.Danger}>{error}</LgBanner> : null}
+    </LgCard>
   );
 }

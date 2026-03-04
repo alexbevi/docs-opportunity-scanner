@@ -25,6 +25,23 @@ import { toUtcDateKey } from "@/lib/utils/date";
 import { getPathPrefix, normalizeUrl } from "@/lib/utils/url";
 import type { MentionCounts, RuleExpressionConfig, ScanJob, ScanRun } from "@/types/domain";
 
+interface ScanJobProgress {
+  jobId: string;
+  runId: string;
+  siteId: string;
+  pagesDiscovered: number;
+  pagesFetched: number;
+  pagesProcessed: number;
+  pagesRelevant: number;
+  pagesChanged: number;
+  pagesErrored: number;
+  currentUrl?: string;
+}
+
+interface ProcessScanJobOptions {
+  onProgress?: (progress: ScanJobProgress) => Promise<void> | void;
+}
+
 function createZeroMentionCounts(): MentionCounts {
   const counts: MentionCounts = {};
   for (const tech of DEFAULT_TECHS) {
@@ -111,7 +128,7 @@ async function incrementDailyMetrics(
   );
 }
 
-export async function processScanJob(job: ScanJob): Promise<ScanRun> {
+export async function processScanJob(job: ScanJob, options: ProcessScanJobOptions = {}): Promise<ScanRun> {
   if (!job._id) {
     throw new Error("Job id is required");
   }
@@ -187,7 +204,7 @@ export async function processScanJob(job: ScanJob): Promise<ScanRun> {
     let pagesChanged = 0;
     let pagesErrored = 0;
 
-    const persistProgress = async () => {
+    const persistProgress = async (currentUrl?: string) => {
       await runs.updateOne(
         { _id: runId },
         {
@@ -202,6 +219,25 @@ export async function processScanJob(job: ScanJob): Promise<ScanRun> {
           }
         }
       );
+
+      if (options.onProgress) {
+        try {
+          await options.onProgress({
+            jobId: job._id!.toHexString(),
+            runId: runId.toHexString(),
+            siteId: (site._id as ObjectId).toHexString(),
+            pagesDiscovered: discovery.urls.length,
+            pagesFetched,
+            pagesProcessed,
+            pagesRelevant,
+            pagesChanged,
+            pagesErrored,
+            currentUrl
+          });
+        } catch {
+          // Progress callbacks should never fail the scan job.
+        }
+      }
     };
 
     await persistProgress();
@@ -311,7 +347,7 @@ export async function processScanJob(job: ScanJob): Promise<ScanRun> {
       } catch {
         pagesErrored += 1;
       } finally {
-        await persistProgress();
+        await persistProgress(url);
       }
     }
 

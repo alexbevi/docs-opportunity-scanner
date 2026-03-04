@@ -30,6 +30,7 @@ export async function ensureIndexes(): Promise<void> {
     sites.createIndex({ status: 1 }),
     rulesets.createIndex({ scope: 1, siteId: 1, isActive: 1 }),
     jobs.createIndex({ status: 1, scheduledAt: 1 }),
+    jobs.createIndex({ status: 1, updatedAt: 1 }),
     jobs.createIndex({ siteId: 1, createdAt: -1 }),
     runs.createIndex({ siteId: 1, startedAt: -1 }),
     runs.createIndex({ jobId: 1 }, { unique: true }),
