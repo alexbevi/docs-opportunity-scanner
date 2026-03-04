@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { AckAlertButton } from "@/components/ack-alert-button";
 import { LiveRunProgress } from "@/components/live-run-progress";
+import { SiteLiveRunKeyMetrics } from "@/components/site-live-run-key-metrics";
 import { SiteActionButtons } from "@/components/site-action-buttons";
 import {
   ClassificationTrendChart,
@@ -43,6 +44,16 @@ interface LiveRunProgressPayload {
     totalPages: number;
     totalRelevantPages: number;
     relevantPageRate: number;
+  };
+}
+
+interface RunCountsPayload {
+  pagesDiscovered: number;
+  pagesRelevant: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+    pagesCompetitorOnly: number;
   };
 }
 
@@ -95,6 +106,32 @@ function toLiveRunProgressPayload(run: {
           totalPages: run.summaryMetrics.totalPages,
           totalRelevantPages: run.summaryMetrics.totalRelevantPages,
           relevantPageRate: run.summaryMetrics.relevantPageRate
+        }
+      : undefined
+  };
+}
+
+function toRunCountsPayload(run: {
+  pagesDiscovered: number;
+  pagesRelevant: number;
+  summaryMetrics?: {
+    totalPages: number;
+    totalRelevantPages: number;
+    pagesCompetitorOnly: number;
+  };
+} | null): RunCountsPayload | null {
+  if (!run) {
+    return null;
+  }
+
+  return {
+    pagesDiscovered: run.pagesDiscovered,
+    pagesRelevant: run.pagesRelevant,
+    summaryMetrics: run.summaryMetrics
+      ? {
+          totalPages: run.summaryMetrics.totalPages,
+          totalRelevantPages: run.summaryMetrics.totalRelevantPages,
+          pagesCompetitorOnly: run.summaryMetrics.pagesCompetitorOnly
         }
       : undefined
   };
@@ -405,18 +442,24 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
               {latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "0%"}
             </span>
           </div>
-          <div className="metric-box">
-            <span className="muted">Competitor-Only Pages</span>
-            <span className="metric-value">{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</span>
-          </div>
-          <div className="metric-box">
-            <span className="muted">Total Pages</span>
-            <span className="metric-value">{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</span>
-          </div>
-          <div className="metric-box">
-            <span className="muted">Relevant Pages</span>
-            <span className="metric-value">{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</span>
-          </div>
+          {site._id ? (
+            <SiteLiveRunKeyMetrics siteId={site._id.toHexString()} initialRun={toRunCountsPayload(latestRun)} />
+          ) : (
+            <>
+              <div className="metric-box">
+                <span className="muted">Competitor-Only Pages</span>
+                <span className="metric-value">{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</span>
+              </div>
+              <div className="metric-box">
+                <span className="muted">Total Pages</span>
+                <span className="metric-value">{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</span>
+              </div>
+              <div className="metric-box">
+                <span className="muted">Relevant Pages</span>
+                <span className="metric-value">{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</span>
+              </div>
+            </>
+          )}
         </div>
       </UiCard>
 

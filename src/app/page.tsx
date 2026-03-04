@@ -4,6 +4,7 @@ import { SiteActionButtons } from "@/components/site-action-buttons";
 import { SiteCreateForm } from "@/components/site-create-form";
 import { SiteNameInlineEditor } from "@/components/site-name-inline-editor";
 import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
+import { SiteRunSummaryCells } from "@/components/site-run-summary-cells";
 import { UiCard } from "@/components/ui-card";
 import { getAlertsCollection, getScanJobsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
 import { ensureAppSetup } from "@/lib/api/bootstrap";
@@ -18,6 +19,7 @@ interface InlineRunPayload {
   summaryMetrics?: {
     totalPages: number;
     totalRelevantPages: number;
+    pagesCompetitorOnly: number;
   };
 }
 
@@ -29,6 +31,7 @@ function toInlineRunPayload(run: {
   summaryMetrics?: {
     totalPages: number;
     totalRelevantPages: number;
+    pagesCompetitorOnly: number;
   };
 } | null): InlineRunPayload | null {
   if (!run) {
@@ -43,7 +46,8 @@ function toInlineRunPayload(run: {
     summaryMetrics: run.summaryMetrics
       ? {
           totalPages: run.summaryMetrics.totalPages,
-          totalRelevantPages: run.summaryMetrics.totalRelevantPages
+          totalRelevantPages: run.summaryMetrics.totalRelevantPages,
+          pagesCompetitorOnly: run.summaryMetrics.pagesCompetitorOnly
         }
       : undefined
   };
@@ -138,9 +142,15 @@ export default async function HomePage() {
                     ) : null}
                   </td>
                   <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
-                  <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
-                  <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
-                  <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
+                  {site._id ? (
+                    <SiteRunSummaryCells siteId={site._id.toHexString()} initialRun={toInlineRunPayload(latestRun)} />
+                  ) : (
+                    <>
+                      <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
+                      <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
+                      <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
+                    </>
+                  )}
                   <td>{openAlertCount}</td>
                   <td style={{ display: "flex", gap: 6 }}>
                     {site._id ? (
