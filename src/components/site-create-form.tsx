@@ -114,6 +114,7 @@ export function SiteCreateForm() {
           <LgTextInput
             id="site-schedule"
             label="Daily Schedule (Cron, optional)"
+            optional
             placeholder="0 6 * * *"
             value={form.scheduleCron}
             onChange={(event: ChangeEvent<HTMLInputElement>) => setField("scheduleCron", event.currentTarget.value)}
