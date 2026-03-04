@@ -3,6 +3,8 @@ import { ObjectId } from "mongodb";
 import { getScanJobsCollection, getScanRunsCollection } from "@/lib/db/collections";
 import type { JobTrigger, ScanJob } from "@/types/domain";
 
+let lastRoundRobinSiteId: string | null = null;
+
 export async function enqueueScanJob(siteId: ObjectId, trigger: JobTrigger): Promise<ScanJob> {
   const jobs = await getScanJobsCollection();
   const existing = await jobs.findOne({
@@ -39,31 +41,82 @@ export async function enqueueScanJob(siteId: ObjectId, trigger: JobTrigger): Pro
 export async function claimNextPendingJob(): Promise<ScanJob | null> {
   const jobs = await getScanJobsCollection();
   const now = new Date();
-
-  const result = await jobs.findOneAndUpdate(
-    {
-      status: "pending",
-      scheduledAt: { $lte: now }
-    },
-    {
-      $set: {
-        status: "running",
-        cancelRequestedAt: null,
-        startedAt: now,
-        finishedAt: null,
-        error: null,
-        updatedAt: now
-      }
-    },
-    {
-      sort: {
-        scheduledAt: 1
+  const candidateSiteDocs = await jobs
+    .aggregate<{ _id: ObjectId; earliestScheduledAt: Date }>([
+      {
+        $match: {
+          status: "pending",
+          scheduledAt: { $lte: now }
+        }
       },
-      returnDocument: "after"
-    }
-  );
+      {
+        $sort: {
+          scheduledAt: 1
+        }
+      },
+      {
+        $group: {
+          _id: "$siteId",
+          earliestScheduledAt: { $first: "$scheduledAt" }
+        }
+      },
+      {
+        $sort: {
+          earliestScheduledAt: 1
+        }
+      }
+    ])
+    .toArray();
 
-  return result;
+  const candidateSiteIds = candidateSiteDocs
+    .map((doc) => doc._id)
+    .filter((value): value is ObjectId => value instanceof ObjectId);
+
+  if (candidateSiteIds.length === 0) {
+    return null;
+  }
+
+  let orderedSiteIds = candidateSiteIds;
+  if (candidateSiteIds.length > 1 && lastRoundRobinSiteId) {
+    const lastIndex = candidateSiteIds.findIndex((siteId) => siteId.toHexString() === lastRoundRobinSiteId);
+    if (lastIndex >= 0) {
+      const rotateAt = (lastIndex + 1) % candidateSiteIds.length;
+      orderedSiteIds = candidateSiteIds.slice(rotateAt).concat(candidateSiteIds.slice(0, rotateAt));
+    }
+  }
+
+  for (const siteId of orderedSiteIds) {
+    const claimed = await jobs.findOneAndUpdate(
+      {
+        status: "pending",
+        scheduledAt: { $lte: now },
+        siteId
+      },
+      {
+        $set: {
+          status: "running",
+          cancelRequestedAt: null,
+          startedAt: now,
+          finishedAt: null,
+          error: null,
+          updatedAt: now
+        }
+      },
+      {
+        sort: {
+          scheduledAt: 1
+        },
+        returnDocument: "after"
+      }
+    );
+
+    if (claimed) {
+      lastRoundRobinSiteId = siteId.toHexString();
+      return claimed;
+    }
+  }
+
+  return null;
 }
 
 export async function countRunningJobs(): Promise<number> {

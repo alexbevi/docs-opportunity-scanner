@@ -15,9 +15,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function handleOneJob(): Promise<boolean> {
-  const job = await claimNextPendingJob();
-  if (!job || !job._id) {
+async function handleClaimedJob(job: NonNullable<Awaited<ReturnType<typeof claimNextPendingJob>>>): Promise<boolean> {
+  if (!job._id) {
     return false;
   }
 
@@ -163,16 +162,21 @@ export async function runWorkerCycle(): Promise<number> {
     );
   }
 
-  let processed = 0;
-
+  const claims: Array<NonNullable<Awaited<ReturnType<typeof claimNextPendingJob>>>> = [];
   for (let index = 0; index < env.WORKER_CONCURRENCY; index += 1) {
-    const didProcess = await handleOneJob();
-    if (didProcess) {
-      processed += 1;
+    const job = await claimNextPendingJob();
+    if (!job || !job._id) {
+      break;
     }
+    claims.push(job);
   }
 
-  return processed;
+  if (claims.length === 0) {
+    return 0;
+  }
+
+  const results = await Promise.all(claims.map((job) => handleClaimedJob(job)));
+  return results.filter(Boolean).length;
 }
 
 export async function runWorkerLoop(): Promise<void> {
