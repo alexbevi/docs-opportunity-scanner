@@ -17,6 +17,13 @@ interface InlineRunData {
   };
 }
 
+type ActiveJobStatus = "pending" | "running";
+
+interface RunsResponse {
+  items?: InlineRunData[];
+  activeJobStatus?: ActiveJobStatus | null;
+}
+
 function pct(processed: number, total: number): number {
   if (total <= 0) {
     return 0;
@@ -24,8 +31,17 @@ function pct(processed: number, total: number): number {
   return Math.max(0, Math.min(100, Math.round((processed / total) * 100)));
 }
 
-export function SiteRunProgressInline({ siteId, initialRun }: { siteId: string; initialRun?: InlineRunData | null }) {
+export function SiteRunProgressInline({
+  siteId,
+  initialRun,
+  initialActiveJobStatus = null
+}: {
+  siteId: string;
+  initialRun?: InlineRunData | null;
+  initialActiveJobStatus?: ActiveJobStatus | null;
+}) {
   const [run, setRun] = useState<InlineRunData | null>(initialRun ?? null);
+  const [activeJobStatus, setActiveJobStatus] = useState<ActiveJobStatus | null>(initialActiveJobStatus);
 
   useEffect(() => {
     let mounted = true;
@@ -35,9 +51,10 @@ export function SiteRunProgressInline({ siteId, initialRun }: { siteId: string; 
       if (!response.ok) {
         return;
       }
-      const body = (await response.json()) as { items?: InlineRunData[] };
+      const body = (await response.json()) as RunsResponse;
       if (mounted) {
         setRun(body.items?.[0] ?? null);
+        setActiveJobStatus(body.activeJobStatus === "pending" || body.activeJobStatus === "running" ? body.activeJobStatus : null);
       }
     };
 
@@ -60,6 +77,19 @@ export function SiteRunProgressInline({ siteId, initialRun }: { siteId: string; 
   }, [run]);
 
   if (!run) {
+    if (activeJobStatus) {
+      return (
+        <div className="inline-progress">
+          <div className="inline-progress-head">
+            <StatusBadge value={activeJobStatus} context="run" />
+          </div>
+          <div className="muted inline-progress-meta">
+            {activeJobStatus === "pending" ? "Scan queued" : "Scan starting"}
+          </div>
+        </div>
+      );
+    }
+
     return <span className="muted">No run</span>;
   }
 

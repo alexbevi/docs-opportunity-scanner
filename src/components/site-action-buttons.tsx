@@ -8,26 +8,29 @@ import { PurgeSiteButton } from "@/components/purge-site-button";
 import { RunSiteButton } from "@/components/run-site-button";
 
 type RunStatus = "running" | "succeeded" | "failed" | "cancelled";
+type ActiveJobStatus = "pending" | "running";
 
 interface RunsResponse {
   items?: Array<{ status: RunStatus }>;
   isJobRunning?: boolean;
+  hasActiveJob?: boolean;
+  activeJobStatus?: ActiveJobStatus | null;
 }
 
 interface SiteActionButtonsProps {
   siteId: string;
   siteName?: string;
   redirectToHome?: boolean;
-  initialIsRunning?: boolean;
+  initialHasActiveJob?: boolean;
 }
 
 export function SiteActionButtons({
   siteId,
   siteName,
   redirectToHome = false,
-  initialIsRunning = false
+  initialHasActiveJob = false
 }: SiteActionButtonsProps) {
-  const [isRunning, setIsRunning] = useState(initialIsRunning);
+  const [hasActiveJob, setHasActiveJob] = useState(initialHasActiveJob);
 
   useEffect(() => {
     let mounted = true;
@@ -41,10 +44,10 @@ export function SiteActionButtons({
 
         const body = (await response.json()) as RunsResponse;
         const latestRunStatus = body.items?.[0]?.status;
-        const running = body.isJobRunning ?? latestRunStatus === "running";
+        const nextHasActiveJob = body.hasActiveJob ?? body.isJobRunning ?? latestRunStatus === "running";
 
         if (mounted) {
-          setIsRunning(running);
+          setHasActiveJob(nextHasActiveJob);
         }
       } catch {
         // Keep last known action state on transient polling failures.
@@ -62,7 +65,7 @@ export function SiteActionButtons({
     };
   }, [siteId]);
 
-  if (isRunning) {
+  if (hasActiveJob) {
     return <CancelScanButton siteId={siteId} />;
   }
 

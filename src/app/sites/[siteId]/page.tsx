@@ -175,16 +175,17 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
     .limit(60)
     .toArray();
 
-  const runningJob = await jobsCollection.findOne(
+  const activeJob = await jobsCollection.findOne(
     {
       siteId: siteObjectId,
-      status: "running"
+      status: { $in: ["pending", "running"] }
     },
     {
-      projection: { _id: 1 }
+      projection: { _id: 1 },
+      sort: { createdAt: -1 }
     }
   );
-  const isJobRunning = Boolean(runningJob);
+  const hasActiveJob = Boolean(activeJob);
 
   const selectedRun = filters.runId
     ? runs.find((run) => run._id?.toHexString() === filters.runId)
@@ -417,7 +418,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                 siteId={site._id.toHexString()}
                 siteName={site.name}
                 redirectToHome
-                initialIsRunning={isJobRunning}
+                initialHasActiveJob={hasActiveJob}
               />
             ) : null}
           </div>

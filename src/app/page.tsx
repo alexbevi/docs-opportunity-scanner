@@ -67,7 +67,7 @@ async function getDashboardRows() {
 
   return Promise.all(
     sites.map(async (site) => {
-      const [latestRun, openAlertCount, runningJob] = await Promise.all([
+      const [latestRun, openAlertCount, activeJob] = await Promise.all([
         runsCollection.findOne(
           { siteId: site._id },
           {
@@ -80,19 +80,23 @@ async function getDashboardRows() {
         jobsCollection.findOne(
           {
             siteId: site._id,
-            status: "running"
+            status: { $in: ["pending", "running"] }
           },
           {
-            projection: { _id: 1 }
+            projection: { _id: 1, status: 1 },
+            sort: { createdAt: -1 }
           }
         )
       ]);
+
+      const activeJobStatus = activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
 
       return {
         site,
         latestRun,
         openAlertCount,
-        isJobRunning: Boolean(runningJob)
+        hasActiveJob: Boolean(activeJobStatus),
+        activeJobStatus
       };
     })
   );
@@ -123,7 +127,7 @@ export default async function HomePage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ site, latestRun, openAlertCount, isJobRunning }) => (
+              {rows.map(({ site, latestRun, openAlertCount, hasActiveJob, activeJobStatus }) => (
                 <tr key={site._id?.toHexString()}>
                   <td className="site-cell">
                     {site._id ? (
@@ -138,7 +142,11 @@ export default async function HomePage() {
                   <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
                   <td className="progress-cell">
                     {site._id ? (
-                      <SiteRunProgressInline siteId={site._id.toHexString()} initialRun={toInlineRunPayload(latestRun)} />
+                      <SiteRunProgressInline
+                        siteId={site._id.toHexString()}
+                        initialRun={toInlineRunPayload(latestRun)}
+                        initialActiveJobStatus={activeJobStatus}
+                      />
                     ) : null}
                   </td>
                   <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
@@ -157,7 +165,7 @@ export default async function HomePage() {
                       <SiteActionButtons
                         siteId={site._id.toHexString()}
                         siteName={site.name}
-                        initialIsRunning={isJobRunning}
+                        initialHasActiveJob={hasActiveJob}
                       />
                     ) : null}
                   </td>

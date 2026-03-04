@@ -39,6 +39,9 @@ function toBadgeVariant(value: string, context: BadgeContext): "green" | "yellow
   if (normalized === "succeeded") {
     return "green";
   }
+  if (normalized === "pending") {
+    return "yellow";
+  }
   if (normalized === "running") {
     return "blue";
   }

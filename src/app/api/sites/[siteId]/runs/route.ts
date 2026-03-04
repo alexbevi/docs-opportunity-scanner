@@ -24,7 +24,7 @@ export async function GET(_request: NextRequest, context: Params) {
 
     const runs = await getScanRunsCollection();
     const jobs = await getScanJobsCollection();
-    const [items, runningJobs] = await Promise.all([
+    const [items, activeJob] = await Promise.all([
       runs
         .find({
           siteId: objectId
@@ -32,13 +32,26 @@ export async function GET(_request: NextRequest, context: Params) {
         .sort({ startedAt: -1 })
         .limit(Number.isFinite(limit) ? limit : 100)
         .toArray(),
-      jobs.countDocuments({
+      jobs.findOne(
+        {
         siteId: objectId,
-        status: "running"
-      })
+          status: { $in: ["pending", "running"] }
+        },
+        {
+          projection: { status: 1 },
+          sort: { createdAt: -1 }
+        }
+      )
     ]);
 
-    return ok({ items, isJobRunning: runningJobs > 0 });
+    const activeJobStatus = activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
+
+    return ok({
+      items,
+      isJobRunning: activeJobStatus === "running",
+      hasActiveJob: Boolean(activeJobStatus),
+      activeJobStatus
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to list runs";
     return internalError(message);
