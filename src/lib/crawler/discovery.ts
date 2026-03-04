@@ -63,6 +63,10 @@ async function crawlFallback(
       continue;
     }
 
+    if (!isInternalUrl(currentUrl, baseUrl)) {
+      continue;
+    }
+
     visited.add(currentUrl);
 
     if (robotsPolicy === "respect" && !isAllowedByRobots(currentUrl, robotsRules)) {
@@ -143,10 +147,11 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
     options.maxPages
   );
 
+  const scopedSitemapUrls = sitemapResult.urls.filter((url) => isInternalUrl(url, options.baseUrl));
   const sitemapUrls =
     options.robotsPolicy === "respect"
-      ? sitemapResult.urls.filter((url) => isAllowedByRobots(url, robotsRules))
-      : sitemapResult.urls;
+      ? scopedSitemapUrls.filter((url) => isAllowedByRobots(url, robotsRules))
+      : scopedSitemapUrls;
 
   const remainingCapacity = Math.max(0, options.maxPages - sitemapUrls.length);
 
@@ -161,7 +166,9 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
     );
   }
 
-  const merged = Array.from(new Set([...sitemapUrls, ...fallbackUrls])).slice(0, options.maxPages);
+  const merged = Array.from(new Set([...sitemapUrls, ...fallbackUrls]))
+    .filter((url) => isInternalUrl(url, options.baseUrl))
+    .slice(0, options.maxPages);
 
   return {
     urls: merged,
