@@ -89,7 +89,8 @@ async function getDashboardRows() {
         )
       ]);
 
-      const activeJobStatus = activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
+      const activeJobStatus =
+        activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
 
       return {
         site,

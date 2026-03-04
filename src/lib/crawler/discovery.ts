@@ -61,6 +61,7 @@ async function crawlFallback(
 ): Promise<string[]> {
   const visited = new Set<string>();
   const discovered = new Set<string>();
+  const seen = new Set<string>();
   const queue: string[] = [];
 
   const startedAt = Date.now();
@@ -78,6 +79,7 @@ async function crawlFallback(
   }
 
   queue.push(seed);
+  seen.add(seed);
   await emitDiscoveryProgress(onProgress, {
     stage: "crawl",
     discoveredCount: discovered.size,
@@ -175,10 +177,15 @@ async function crawlFallback(
           return;
         }
 
+        if (seen.has(resolved)) {
+          return;
+        }
+
         if (robotsPolicy === "respect" && !isAllowedByRobots(resolved, robotsRules)) {
           return;
         }
 
+        seen.add(resolved);
         queue.push(resolved);
       });
 

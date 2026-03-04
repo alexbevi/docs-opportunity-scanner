@@ -34,7 +34,7 @@ export async function GET(_request: NextRequest, context: Params) {
         .toArray(),
       jobs.findOne(
         {
-        siteId: objectId,
+          siteId: objectId,
           status: { $in: ["pending", "running"] }
         },
         {
@@ -44,7 +44,8 @@ export async function GET(_request: NextRequest, context: Params) {
       )
     ]);
 
-    const activeJobStatus = activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
+    const activeJobStatus =
+      activeJob?.status === "pending" || activeJob?.status === "running" ? activeJob.status : null;
 
     return ok({
       items,

@@ -54,7 +54,9 @@ export function SiteRunProgressInline({
       const body = (await response.json()) as RunsResponse;
       if (mounted) {
         setRun(body.items?.[0] ?? null);
-        setActiveJobStatus(body.activeJobStatus === "pending" || body.activeJobStatus === "running" ? body.activeJobStatus : null);
+        setActiveJobStatus(
+          body.activeJobStatus === "pending" || body.activeJobStatus === "running" ? body.activeJobStatus : null
+        );
       }
     };
 
