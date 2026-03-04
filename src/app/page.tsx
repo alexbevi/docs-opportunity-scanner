@@ -8,7 +8,7 @@ import { SiteNameInlineEditor } from "@/components/site-name-inline-editor";
 import { RunSiteButton } from "@/components/run-site-button";
 import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
 import { UiCard } from "@/components/ui-card";
-import { getAlertsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
+import { getAlertsCollection, getScanJobsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 
 export const dynamic = "force-dynamic";
@@ -55,17 +55,18 @@ function toInlineRunPayload(run: {
 async function getDashboardRows() {
   await ensureAppSetup();
 
-  const [sitesCollection, runsCollection, alertsCollection] = await Promise.all([
+  const [sitesCollection, runsCollection, alertsCollection, jobsCollection] = await Promise.all([
     getSitesCollection(),
     getScanRunsCollection(),
-    getAlertsCollection()
+    getAlertsCollection(),
+    getScanJobsCollection()
   ]);
 
   const sites = await sitesCollection.find({}).sort({ createdAt: -1 }).toArray();
 
   return Promise.all(
     sites.map(async (site) => {
-      const [latestRun, openAlertCount] = await Promise.all([
+      const [latestRun, openAlertCount, runningJob] = await Promise.all([
         runsCollection.findOne(
           { siteId: site._id },
           {
@@ -74,13 +75,23 @@ async function getDashboardRows() {
             }
           }
         ),
-        alertsCollection.countDocuments({ siteId: site._id, status: "open" })
+        alertsCollection.countDocuments({ siteId: site._id, status: "open" }),
+        jobsCollection.findOne(
+          {
+            siteId: site._id,
+            status: "running"
+          },
+          {
+            projection: { _id: 1 }
+          }
+        )
       ]);
 
       return {
         site,
         latestRun,
-        openAlertCount
+        openAlertCount,
+        isJobRunning: Boolean(runningJob)
       };
     })
   );
@@ -111,7 +122,7 @@ export default async function HomePage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ site, latestRun, openAlertCount }) => (
+              {rows.map(({ site, latestRun, openAlertCount, isJobRunning }) => (
                 <tr key={site._id?.toHexString()}>
                   <td className="site-cell">
                     {site._id ? (
@@ -135,10 +146,17 @@ export default async function HomePage() {
                   <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
                   <td>{openAlertCount}</td>
                   <td style={{ display: "flex", gap: 6 }}>
-                    {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
-                    {site._id ? <CancelScanButton siteId={site._id.toHexString()} /> : null}
-                    {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
-                    {site._id ? <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} /> : null}
+                    {site._id ? (
+                      isJobRunning ? (
+                        <CancelScanButton siteId={site._id.toHexString()} />
+                      ) : (
+                        <>
+                          <RunSiteButton siteId={site._id.toHexString()} />
+                          <PurgeSiteButton siteId={site._id.toHexString()} />
+                          <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} />
+                        </>
+                      )
+                    ) : null}
                   </td>
                 </tr>
               ))}

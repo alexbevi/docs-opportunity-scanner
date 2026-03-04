@@ -21,6 +21,7 @@ import {
   getAlertsCollection,
   getDailyMetricsCollection,
   getPageSnapshotsCollection,
+  getScanJobsCollection,
   getRulesetsCollection,
   getScanRunsCollection,
   getSitesCollection
@@ -110,9 +111,10 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
 
   const siteObjectId = parseObjectId(siteId);
 
-  const [sites, runsCollection, snapshotsCollection, alertsCollection, dailyCollection, rulesetsCollection] =
+  const [sites, jobsCollection, runsCollection, snapshotsCollection, alertsCollection, dailyCollection, rulesetsCollection] =
     await Promise.all([
     getSitesCollection(),
+    getScanJobsCollection(),
     getScanRunsCollection(),
     getPageSnapshotsCollection(),
     getAlertsCollection(),
@@ -138,6 +140,17 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
     .sort({ startedAt: -1 })
     .limit(60)
     .toArray();
+
+  const runningJob = await jobsCollection.findOne(
+    {
+      siteId: siteObjectId,
+      status: "running"
+    },
+    {
+      projection: { _id: 1 }
+    }
+  );
+  const isJobRunning = Boolean(runningJob);
 
   const selectedRun = filters.runId
     ? runs.find((run) => run._id?.toHexString() === filters.runId)
@@ -365,11 +378,16 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
             </p>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
-            {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
-            {site._id ? <CancelScanButton siteId={site._id.toHexString()} /> : null}
-            {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
             {site._id ? (
-              <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} redirectToHome />
+              isJobRunning ? (
+                <CancelScanButton siteId={site._id.toHexString()} />
+              ) : (
+                <>
+                  <RunSiteButton siteId={site._id.toHexString()} />
+                  <PurgeSiteButton siteId={site._id.toHexString()} />
+                  <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} redirectToHome />
+                </>
+              )
             ) : null}
           </div>
         </div>
