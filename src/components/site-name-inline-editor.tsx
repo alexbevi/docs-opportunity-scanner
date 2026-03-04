@@ -78,18 +78,22 @@ export function SiteNameInlineEditor({ siteId, name }: SiteNameInlineEditorProps
   if (!isEditing) {
     return (
       <div className="site-name-inline">
-        <Link href={`/sites/${siteId}`}>{name}</Link>
-        <button
-          type="button"
-          className="inline-text-button"
-          onClick={() => {
-            setDraftName(name);
-            setError(null);
-            setIsEditing(true);
-          }}
-        >
-          Edit
-        </button>
+        <Link className="site-name-inline-link" href={`/sites/${siteId}`}>
+          {name}
+        </Link>
+        <span className="site-name-inline-actions">
+          <button
+            type="button"
+            className="inline-text-button"
+            onClick={() => {
+              setDraftName(name);
+              setError(null);
+              setIsEditing(true);
+            }}
+          >
+            Edit
+          </button>
+        </span>
       </div>
     );
   }

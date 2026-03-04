@@ -253,7 +253,7 @@ tbody tr:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 108px;
+  min-width: 0;
 }
 
 .inline-banner {
@@ -281,25 +281,63 @@ tbody tr:hover {
 }
 
 .inline-progress {
-  min-width: 190px;
+  min-width: 170px;
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 .inline-progress-head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-progress-pct {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .inline-progress-meta {
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.progress-cell {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.site-cell {
+  min-width: 260px;
+}
+
+.site-cell > a {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .site-name-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  min-width: 0;
+}
+
+.site-name-inline-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.site-name-inline-actions {
+  flex: 0 0 auto;
+  line-height: 1;
 }
 
 .inline-text-button {
@@ -318,7 +356,8 @@ tbody tr:hover {
 .site-name-editor {
   display: grid;
   gap: 6px;
-  min-width: 210px;
+  min-width: 0;
+  width: 100%;
 }
 
 .site-name-editor input {

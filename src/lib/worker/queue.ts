@@ -20,6 +20,7 @@ export async function enqueueScanJob(siteId: ObjectId, trigger: JobTrigger): Pro
     siteId,
     trigger,
     status: "pending",
+    cancelRequestedAt: null,
     scheduledAt: now,
     createdAt: now,
     updatedAt: now,
@@ -47,6 +48,7 @@ export async function claimNextPendingJob(): Promise<ScanJob | null> {
     {
       $set: {
         status: "running",
+        cancelRequestedAt: null,
         startedAt: now,
         finishedAt: null,
         error: null,
@@ -132,6 +134,7 @@ export async function recoverStaleRunningJobs(
       {
         $set: {
           status: "failed",
+          cancelRequestedAt: null,
           finishedAt: now,
           updatedAt: now,
           error: "Worker stopped heartbeating; replacement job queued"
@@ -162,6 +165,7 @@ export async function recoverStaleRunningJobs(
       siteId: staleJob.siteId,
       trigger: staleJob.trigger,
       status: "pending",
+      cancelRequestedAt: null,
       scheduledAt: now,
       createdAt: now,
       updatedAt: now,
@@ -200,15 +204,21 @@ export async function recoverStaleRunningJobs(
 
 export async function markJobComplete(jobId: ObjectId, status: "succeeded" | "failed" | "cancelled", error?: string): Promise<void> {
   const jobs = await getScanJobsCollection();
+  const updates: Record<string, unknown> = {
+    status,
+    finishedAt: new Date(),
+    updatedAt: new Date(),
+    error: error ?? null
+  };
+
+  if (status !== "cancelled") {
+    updates.cancelRequestedAt = null;
+  }
+
   await jobs.updateOne(
     { _id: jobId },
     {
-      $set: {
-        status,
-        finishedAt: new Date(),
-        updatedAt: new Date(),
-        error: error ?? null
-      }
+      $set: updates
     }
   );
 }

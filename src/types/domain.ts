@@ -55,6 +55,7 @@ export interface ScanJob {
   siteId: ObjectId;
   trigger: JobTrigger;
   status: JobStatus;
+  cancelRequestedAt?: Date | null;
   scheduledAt: Date;
   createdAt: Date;
   updatedAt: Date;

@@ -76,13 +76,13 @@ export function SiteRunProgressInline({ siteId, initialRun }: { siteId: string; 
     <div className="inline-progress">
       <div className="inline-progress-head">
         <StatusBadge value={run.status} context="run" />
+        <span className="muted inline-progress-pct">{progressPct}%</span>
       </div>
       <LgProgressBar
         aria-label="Site scan progress"
         size={ProgressSize.Small}
         value={progressPct}
         maxValue={100}
-        formatValue="percentage"
         variant={progressVariant}
       />
       <div className="muted inline-progress-meta">

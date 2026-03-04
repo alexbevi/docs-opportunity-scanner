@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Variant as BannerVariant } from "@leafygreen-ui/banner";
 import { Size as ButtonSize, Variant as ButtonVariant } from "@leafygreen-ui/button";
 
+import { DeleteSiteIcon } from "@/components/action-button-icons";
 import { LgBanner, LgButton } from "@/components/leafygreen-compat";
 
 interface DeleteSiteButtonProps {
@@ -57,14 +58,15 @@ export function DeleteSiteButton({ siteId, siteName, redirectToHome = false }: D
     <div className="button-stack">
       <LgButton
         type="button"
-        size={ButtonSize.Small}
+        size={ButtonSize.XSmall}
         variant={ButtonVariant.Danger}
+        leftGlyph={<DeleteSiteIcon />}
         onClick={onClick}
         disabled={loading}
         isLoading={loading}
         loadingText="Deleting..."
       >
-        Delete Site
+        Delete
       </LgButton>
       {error ? (
         <LgBanner variant={BannerVariant.Danger} className="inline-banner">

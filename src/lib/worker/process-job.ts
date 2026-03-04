@@ -13,6 +13,7 @@ import {
   getAlertsCollection,
   getDailyMetricsCollection,
   getPageSnapshotsCollection,
+  getScanJobsCollection,
   getRulesetsCollection,
   getScanRunsCollection,
   getSitesCollection
@@ -23,6 +24,7 @@ import { parseRuleExpression } from "@/lib/rules/parser";
 import { hashString } from "@/lib/utils/hash";
 import { toUtcDateKey } from "@/lib/utils/date";
 import { getPathPrefix, normalizeUrl } from "@/lib/utils/url";
+import { ScanCancelledError, isScanCancelledError } from "@/lib/worker/cancellation";
 import type { MentionCounts, RuleExpressionConfig, ScanJob, ScanRun } from "@/types/domain";
 
 interface ScanJobProgress {
@@ -134,6 +136,7 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
   }
 
   const sites = await getSitesCollection();
+  const jobs = await getScanJobsCollection();
   const runs = await getScanRunsCollection();
   const snapshots = await getPageSnapshotsCollection();
   const alertsCollection = await getAlertsCollection();
@@ -165,6 +168,24 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
   const runId = runInsert.insertedId;
 
   try {
+    const ensureNotCancelled = async () => {
+      const latestJob = await jobs.findOne(
+        { _id: job._id },
+        {
+          projection: {
+            status: 1,
+            cancelRequestedAt: 1
+          }
+        }
+      );
+
+      if (!latestJob || latestJob.status === "cancelled" || latestJob.cancelRequestedAt) {
+        throw new ScanCancelledError(`Scan cancelled for job ${job._id!.toHexString()}`);
+      }
+    };
+
+    await ensureNotCancelled();
+
     const siteRuleset =
       (await rulesets.findOne({ scope: "site", siteId: site._id as ObjectId, isActive: true })) ??
       (await ensureGlobalRuleset());
@@ -244,6 +265,8 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
 
     for (const url of discovery.urls) {
       try {
+        await ensureNotCancelled();
+
         const fetched = await fetchPageWithRetries(url, {
           crawlDelayMs:
             site.robotsPolicy === "respect" && discovery.robotsRules.crawlDelaySeconds
@@ -344,12 +367,17 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
           competitorOnly: classificationResult.competitorOnly,
           ruleMatches: expressionMatches
         });
-      } catch {
+      } catch (pageError) {
+        if (isScanCancelledError(pageError)) {
+          throw pageError;
+        }
         pagesErrored += 1;
       } finally {
         await persistProgress(url);
       }
     }
+
+    await ensureNotCancelled();
 
     const summary = summarizeRunFromPages(pageMetricsInput, {
       totalPages: discovery.urls.length
@@ -433,11 +461,13 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
       summaryMetrics: summary
     };
   } catch (error) {
+    const isCancelled = isScanCancelledError(error);
+
     await runs.updateOne(
       { _id: runId },
       {
         $set: {
-          status: "failed",
+          status: isCancelled ? "cancelled" : "failed",
           finishedAt: new Date()
         }
       }

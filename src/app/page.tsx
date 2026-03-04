@@ -1,6 +1,7 @@
 import { DeleteSiteButton } from "@/components/delete-site-button";
 import Link from "next/link";
 
+import { CancelScanButton } from "@/components/cancel-scan-button";
 import { PurgeSiteButton } from "@/components/purge-site-button";
 import { SiteCreateForm } from "@/components/site-create-form";
 import { SiteNameInlineEditor } from "@/components/site-name-inline-editor";
@@ -99,7 +100,6 @@ export default async function HomePage() {
             <thead>
               <tr>
                 <th>Site</th>
-                <th>Base URL</th>
                 <th>Last Run</th>
                 <th>Progress</th>
                 <th>Mongo Coverage</th>
@@ -113,20 +113,18 @@ export default async function HomePage() {
             <tbody>
               {rows.map(({ site, latestRun, openAlertCount }) => (
                 <tr key={site._id?.toHexString()}>
-                  <td>
+                  <td className="site-cell">
                     {site._id ? (
                       <SiteNameInlineEditor siteId={site._id.toHexString()} name={site.name} />
                     ) : (
                       <Link href={`/sites/${site._id?.toHexString()}`}>{site.name}</Link>
                     )}
-                  </td>
-                  <td>
                     <a href={site.baseUrl} target="_blank" rel="noreferrer">
                       {site.baseUrl}
                     </a>
                   </td>
                   <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
-                  <td>
+                  <td className="progress-cell">
                     {site._id ? (
                       <SiteRunProgressInline siteId={site._id.toHexString()} initialRun={toInlineRunPayload(latestRun)} />
                     ) : null}
@@ -138,6 +136,7 @@ export default async function HomePage() {
                   <td>{openAlertCount}</td>
                   <td style={{ display: "flex", gap: 6 }}>
                     {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
+                    {site._id ? <CancelScanButton siteId={site._id.toHexString()} /> : null}
                     {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
                     {site._id ? <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} /> : null}
                   </td>
@@ -145,7 +144,7 @@ export default async function HomePage() {
               ))}
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="muted">
+                  <td colSpan={9} className="muted">
                     No sites yet. Create one above to start scanning.
                   </td>
                 </tr>

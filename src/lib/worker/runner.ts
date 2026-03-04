@@ -1,6 +1,7 @@
 import { ensureIndexes } from "@/lib/db/indexes";
 import { env } from "@/lib/env";
 import { ensureGlobalRuleset } from "@/lib/rules/defaults";
+import { isScanCancelledError } from "@/lib/worker/cancellation";
 import { processScanJob } from "@/lib/worker/process-job";
 import {
   countRunningJobs,
@@ -89,8 +90,15 @@ async function handleOneJob(): Promise<boolean> {
     return true;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await markJobComplete(job._id, "failed", message);
     const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+
+    if (isScanCancelledError(error)) {
+      await markJobComplete(job._id, "cancelled", message);
+      console.info(`[worker] Job ${jobId} cancelled after ${elapsedSeconds}s`);
+      return true;
+    }
+
+    await markJobComplete(job._id, "failed", message);
     console.error(`[worker] Job ${jobId} failed in ${elapsedSeconds}s: ${message}`);
     return true;
   } finally {

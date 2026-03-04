@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Variant as BannerVariant } from "@leafygreen-ui/banner";
 import { Size as ButtonSize, Variant as ButtonVariant } from "@leafygreen-ui/button";
 
+import { PurgeIcon } from "@/components/action-button-icons";
 import { LgBanner, LgButton } from "@/components/leafygreen-compat";
 
 export function PurgeSiteButton({ siteId }: { siteId: string }) {
@@ -46,8 +47,9 @@ export function PurgeSiteButton({ siteId }: { siteId: string }) {
     <div className="button-stack">
       <LgButton
         type="button"
-        size={ButtonSize.Small}
+        size={ButtonSize.XSmall}
         variant={ButtonVariant.DangerOutline}
+        leftGlyph={<PurgeIcon />}
         onClick={onClick}
         disabled={loading}
         isLoading={loading}

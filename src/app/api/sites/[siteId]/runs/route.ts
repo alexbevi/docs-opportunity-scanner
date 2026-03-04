@@ -71,3 +71,71 @@ export async function POST(_request: NextRequest, context: Params) {
     return internalError(message);
   }
 }
+
+export async function DELETE(_request: NextRequest, context: Params) {
+  try {
+    await ensureAppSetup();
+    const { siteId } = await context.params;
+    const objectId = parseObjectId(siteId);
+
+    const sites = await getSitesCollection();
+    const site = await sites.findOne({ _id: objectId });
+
+    if (!site) {
+      return notFound("Site not found");
+    }
+
+    const jobs = await getScanJobsCollection();
+    const now = new Date();
+
+    const [pendingResult, runningResult] = await Promise.all([
+      jobs.updateMany(
+        {
+          siteId: objectId,
+          status: "pending"
+        },
+        {
+          $set: {
+            status: "cancelled",
+            cancelRequestedAt: now,
+            finishedAt: now,
+            updatedAt: now,
+            error: "Cancelled by user"
+          }
+        }
+      ),
+      jobs.updateMany(
+        {
+          siteId: objectId,
+          status: "running"
+        },
+        {
+          $set: {
+            cancelRequestedAt: now,
+            updatedAt: now,
+            error: "Cancellation requested by user"
+          }
+        }
+      )
+    ]);
+
+    const cancelledPending = pendingResult.modifiedCount;
+    const cancellationRequested = runningResult.modifiedCount;
+
+    if (cancelledPending === 0 && cancellationRequested === 0) {
+      return ok({
+        cancelledPending,
+        cancellationRequested,
+        note: "No pending or running scan to cancel"
+      });
+    }
+
+    return ok({
+      cancelledPending,
+      cancellationRequested
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to cancel run";
+    return internalError(message);
+  }
+}
