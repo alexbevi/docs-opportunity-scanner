@@ -15,6 +15,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+interface RunWorkerCycleOptions {
+  recoveryThresholdMs?: number;
+}
+
 async function handleClaimedJob(job: NonNullable<Awaited<ReturnType<typeof claimNextPendingJob>>>): Promise<boolean> {
   if (!job._id) {
     return false;
@@ -151,14 +155,13 @@ async function handleClaimedJob(job: NonNullable<Awaited<ReturnType<typeof claim
   }
 }
 
-export async function runWorkerCycle(): Promise<number> {
+export async function runWorkerCycle(options: RunWorkerCycleOptions = {}): Promise<number> {
   await ensureIndexes();
   await ensureGlobalRuleset();
 
-  const recoveryThresholdMs = Math.min(
-    env.WORKER_STALE_JOB_THRESHOLD_MS,
-    env.WORKER_HEARTBEAT_INTERVAL_MS * 2
-  );
+  const recoveryThresholdMs =
+    options.recoveryThresholdMs ??
+    Math.min(env.WORKER_STALE_JOB_THRESHOLD_MS, env.WORKER_HEARTBEAT_INTERVAL_MS * 2);
   const recovered = await recoverStaleRunningJobs(recoveryThresholdMs);
   if (recovered.staleJobsFailed > 0 || recovered.replacementJobsQueued > 0 || recovered.runsCancelled > 0) {
     console.warn(
@@ -189,11 +192,24 @@ export async function runWorkerLoop(): Promise<void> {
       `staleThreshold=${env.WORKER_STALE_JOB_THRESHOLD_MS}ms)`
   );
 
+  const startupRunningJobs = await countRunningJobs();
+  const shouldForceStartupRecovery = startupRunningJobs > 1;
+  if (shouldForceStartupRecovery) {
+    console.info(
+      `[worker] Startup recovery: reclaiming ${startupRunningJobs} running job(s) for round-robin dispatch ` +
+        `(concurrency=${env.WORKER_CONCURRENCY})`
+    );
+  }
+
   let idleCycles = 0;
   let waitingCycles = 0;
+  let isFirstCycle = true;
 
   while (true) {
-    const processed = await runWorkerCycle();
+    const processed = await runWorkerCycle({
+      recoveryThresholdMs: isFirstCycle && shouldForceStartupRecovery ? 0 : undefined
+    });
+    isFirstCycle = false;
 
     if (processed > 0) {
       idleCycles = 0;
