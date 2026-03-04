@@ -215,8 +215,16 @@ export async function markJobComplete(jobId: ObjectId, status: "succeeded" | "fa
     updates.cancelRequestedAt = null;
   }
 
+  const filter =
+    status === "cancelled"
+      ? { _id: jobId }
+      : {
+          _id: jobId,
+          status: { $ne: "cancelled" }
+        };
+
   await jobs.updateOne(
-    { _id: jobId },
+    filter,
     {
       $set: updates
     }

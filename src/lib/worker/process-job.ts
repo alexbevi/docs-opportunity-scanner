@@ -384,8 +384,8 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
     });
 
     const finishedAt = new Date();
-    await runs.updateOne(
-      { _id: runId },
+    const runCompletionResult = await runs.updateOne(
+      { _id: runId, status: { $ne: "cancelled" } },
       {
         $set: {
           status: "succeeded",
@@ -401,6 +401,10 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
         }
       }
     );
+
+    if (runCompletionResult.matchedCount === 0) {
+      throw new ScanCancelledError(`Scan cancelled for job ${job._id!.toHexString()}`);
+    }
 
     await sites.updateOne(
       { _id: site._id },

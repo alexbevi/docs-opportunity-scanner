@@ -92,10 +92,10 @@ export async function DELETE(_request: NextRequest, context: Params) {
       return notFound("Site not found");
     }
 
-    const jobs = await getScanJobsCollection();
+    const [jobs, runs] = await Promise.all([getScanJobsCollection(), getScanRunsCollection()]);
     const now = new Date();
 
-    const [pendingResult, runningResult] = await Promise.all([
+    const [pendingResult, runningResult, runsResult] = await Promise.all([
       jobs.updateMany(
         {
           siteId: objectId,
@@ -118,28 +118,45 @@ export async function DELETE(_request: NextRequest, context: Params) {
         },
         {
           $set: {
+            status: "cancelled",
             cancelRequestedAt: now,
+            finishedAt: now,
             updatedAt: now,
-            error: "Cancellation requested by user"
+            error: "Cancelled by user"
+          }
+        }
+      ),
+      runs.updateMany(
+        {
+          siteId: objectId,
+          status: "running"
+        },
+        {
+          $set: {
+            status: "cancelled",
+            finishedAt: now
           }
         }
       )
     ]);
 
     const cancelledPending = pendingResult.modifiedCount;
-    const cancellationRequested = runningResult.modifiedCount;
+    const cancelledRunning = runningResult.modifiedCount;
+    const cancelledRuns = runsResult.modifiedCount;
 
-    if (cancelledPending === 0 && cancellationRequested === 0) {
+    if (cancelledPending === 0 && cancelledRunning === 0 && cancelledRuns === 0) {
       return ok({
         cancelledPending,
-        cancellationRequested,
+        cancelledRunning,
+        cancelledRuns,
         note: "No pending or running scan to cancel"
       });
     }
 
     return ok({
       cancelledPending,
-      cancellationRequested
+      cancelledRunning,
+      cancelledRuns
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to cancel run";
