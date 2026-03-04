@@ -1,0 +1,422 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { AckAlertButton } from "@/components/ack-alert-button";
+import { LiveRunProgress } from "@/components/live-run-progress";
+import { PurgeSiteButton } from "@/components/purge-site-button";
+import {
+  ClassificationTrendChart,
+  CoverageTrendChart,
+  MentionTrendChart
+} from "@/components/trend-charts";
+import { RulesetEditor } from "@/components/ruleset-editor";
+import { RunSiteButton } from "@/components/run-site-button";
+import { DEFAULT_COMPETITOR_IDS, PRIMARY_TECH_ID } from "@/lib/constants";
+import {
+  getAlertsCollection,
+  getDailyMetricsCollection,
+  getPageSnapshotsCollection,
+  getRulesetsCollection,
+  getScanRunsCollection,
+  getSitesCollection
+} from "@/lib/db/collections";
+import { ensureAppSetup } from "@/lib/api/bootstrap";
+import { parseObjectId } from "@/lib/api/validation";
+import { ensureGlobalRuleset } from "@/lib/rules/defaults";
+
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  params: Promise<{ siteId: string }>;
+  searchParams: Promise<{
+    classification?: string;
+    tech?: string;
+    changed?: string;
+    runId?: string;
+  }>;
+}
+
+function competitorTotal(mentionCounts: Record<string, number>): number {
+  return DEFAULT_COMPETITOR_IDS.reduce((sum, techId) => sum + (mentionCounts[techId] ?? 0), 0);
+}
+
+export default async function SiteDetailPage({ params, searchParams }: PageProps) {
+  await ensureAppSetup();
+
+  const { siteId } = await params;
+  const filters = await searchParams;
+
+  const siteObjectId = parseObjectId(siteId);
+
+  const [sites, runsCollection, snapshotsCollection, alertsCollection, dailyCollection, rulesetsCollection] =
+    await Promise.all([
+    getSitesCollection(),
+    getScanRunsCollection(),
+    getPageSnapshotsCollection(),
+    getAlertsCollection(),
+    getDailyMetricsCollection(),
+    getRulesetsCollection()
+  ]);
+
+  const site = await sites.findOne({ _id: siteObjectId });
+  if (!site) {
+    notFound();
+  }
+
+  const siteRuleset = await rulesetsCollection.findOne({
+    scope: "site",
+    siteId: siteObjectId,
+    isActive: true
+  });
+  const activeRuleset = siteRuleset ?? (await ensureGlobalRuleset());
+  const rulesetSource = siteRuleset ? "site" : "global";
+
+  const runs = await runsCollection
+    .find({ siteId: siteObjectId })
+    .sort({ startedAt: -1 })
+    .limit(60)
+    .toArray();
+
+  const selectedRun = filters.runId
+    ? runs.find((run) => run._id?.toHexString() === filters.runId)
+    : runs[0];
+
+  const snapshotsQuery: Record<string, unknown> = {
+    siteId: siteObjectId,
+    runId: selectedRun?._id
+  };
+
+  if (filters.classification) {
+    snapshotsQuery.classification = filters.classification;
+  }
+
+  if (filters.changed === "true") {
+    snapshotsQuery["diff.changed"] = true;
+  }
+
+  if (filters.tech) {
+    snapshotsQuery[`mentionCounts.${filters.tech}`] = { $gt: 0 };
+  }
+
+  const snapshots = selectedRun?._id
+    ? await snapshotsCollection
+        .find(snapshotsQuery)
+        .sort({ [`mentionCounts.${PRIMARY_TECH_ID}`]: -1, canonicalUrl: 1 })
+        .limit(500)
+        .toArray()
+    : [];
+
+  const openAlerts = await alertsCollection
+    .find({ siteId: siteObjectId, status: "open" })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .toArray();
+
+  const dailyMetrics = await dailyCollection.find({ siteId: siteObjectId }).sort({ date: 1 }).limit(180).toArray();
+
+  const runSeries = [...runs]
+    .reverse()
+    .map((run) => ({
+      label: new Date(run.startedAt).toISOString().slice(0, 10),
+      mongoMentions: run.summaryMetrics.mongoMentions,
+      competitorMentions: run.summaryMetrics.competitorMentionsTotal,
+      coverageRate: run.summaryMetrics.coverageRate,
+      exclusive: run.summaryMetrics.pagesExclusive,
+      comparative: run.summaryMetrics.pagesComparative,
+      absent: run.summaryMetrics.pagesAbsent
+    }));
+
+  const dailySeries = dailyMetrics.map((item) => ({
+    label: item.date,
+    mongoMentions: item.mongoMentions,
+    competitorMentions: Object.values(item.competitorMentionsByTech ?? {}).reduce(
+      (sum, value) => sum + value,
+      0
+    ),
+    coverageRate: item.coverageRate,
+    exclusive: item.classCounts.exclusive,
+    comparative: item.classCounts.comparative,
+    absent: item.classCounts.absent
+  }));
+
+  const latestRun = runs[0];
+
+  return (
+    <div className="grid" style={{ gap: 16 }}>
+      <section className="card grid" style={{ gap: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h1 style={{ margin: 0 }}>{site.name}</h1>
+            <p className="muted" style={{ margin: "6px 0 0" }}>
+              <a href={site.baseUrl} target="_blank" rel="noreferrer">
+                {site.baseUrl}
+              </a>
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
+            {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} redirectToHome /> : null}
+          </div>
+        </div>
+
+        <div className="metrics-row">
+          <div className="metric-box">
+            <span className="muted">Latest Run</span>
+            <span className="metric-value">{latestRun ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Mongo Mentions</span>
+            <span className="metric-value">{latestRun?.summaryMetrics.mongoMentions ?? 0}</span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Competitor Mentions</span>
+            <span className="metric-value">{latestRun?.summaryMetrics.competitorMentionsTotal ?? 0}</span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Coverage Rate</span>
+            <span className="metric-value">
+              {latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "0%"}
+            </span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Competitor-Only Pages</span>
+            <span className="metric-value">{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Total Pages</span>
+            <span className="metric-value">{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</span>
+          </div>
+          <div className="metric-box">
+            <span className="muted">Relevant Pages</span>
+            <span className="metric-value">{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</span>
+          </div>
+        </div>
+      </section>
+
+      {site._id ? <LiveRunProgress siteId={site._id.toHexString()} initialRun={latestRun ?? null} /> : null}
+
+      {latestRun ? (
+        <section className="card grid" style={{ gap: 12 }}>
+          <h2 className="card-title">Latest Match Details</h2>
+          <div className="grid grid-2">
+            <div>
+              <h3 style={{ marginTop: 0 }}>Pages With Mentions By Technology</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Technology</th>
+                      <th>Pages Matched</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {})
+                      .filter(([, count]) => count > 0)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([techId, count]) => (
+                        <tr key={techId}>
+                          <td>{techId}</td>
+                          <td>{count}</td>
+                        </tr>
+                      ))}
+                    {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {}).filter(([, count]) => count > 0)
+                      .length === 0 ? (
+                      <tr>
+                        <td colSpan={2} className="muted">
+                          No technology matches recorded for this run.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h3 style={{ marginTop: 0 }}>Rule Match Counts</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Rule</th>
+                      <th>Matched Pages</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {})
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([ruleId, count]) => (
+                        <tr key={ruleId}>
+                          <td>{ruleId}</td>
+                          <td>{count}</td>
+                        </tr>
+                      ))}
+                    {Object.keys(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {}).length === 0 ? (
+                      <tr>
+                        <td colSpan={2} className="muted">
+                          No rule matches recorded for this run.
+                        </td>
+                      </tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section className="grid grid-2">
+        <article className="card">
+          <h2 className="card-title">Mention Trend (Per Run)</h2>
+          <MentionTrendChart data={runSeries} />
+        </article>
+        <article className="card">
+          <h2 className="card-title">Coverage Trend (Daily)</h2>
+          <CoverageTrendChart data={dailySeries} />
+        </article>
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">Classification Trend</h2>
+        <ClassificationTrendChart data={runSeries} />
+      </section>
+
+      <RulesetEditor
+        siteId={siteId}
+        source={rulesetSource}
+        competitors={activeRuleset.competitors}
+        expressionRules={activeRuleset.expressionRules}
+      />
+
+      <section className="card">
+        <h2 className="card-title">Open Alerts</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Created</th>
+                <th>Type</th>
+                <th>Severity</th>
+                <th>Title</th>
+                <th>Details</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {openAlerts.map((alert) => (
+                <tr key={alert._id?.toHexString()}>
+                  <td>{new Date(alert.createdAt).toLocaleString()}</td>
+                  <td>{alert.type}</td>
+                  <td>{alert.severity}</td>
+                  <td>{alert.title}</td>
+                  <td>{alert.details}</td>
+                  <td>
+                    {alert._id ? <AckAlertButton alertId={alert._id.toHexString()} disabled={alert.status !== "open"} /> : null}
+                  </td>
+                </tr>
+              ))}
+              {openAlerts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    No open alerts.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="card grid" style={{ gap: 12 }}>
+        <h2 className="card-title">Page Drilldown</h2>
+
+        <form method="GET" className="form-grid">
+          <div>
+            <label htmlFor="runId">Run</label>
+            <select id="runId" name="runId" defaultValue={filters.runId ?? selectedRun?._id?.toHexString() ?? ""}>
+              {runs.map((run) => (
+                <option key={run._id?.toHexString()} value={run._id?.toHexString()}>
+                  {new Date(run.startedAt).toLocaleString()}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="classification">Classification</label>
+            <select id="classification" name="classification" defaultValue={filters.classification ?? ""}>
+              <option value="">All</option>
+              <option value="exclusive">Exclusive</option>
+              <option value="comparative">Comparative</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="tech">Technology Mention</label>
+            <select id="tech" name="tech" defaultValue={filters.tech ?? ""}>
+              <option value="">Any</option>
+              <option value="mongodb">MongoDB</option>
+              {DEFAULT_COMPETITOR_IDS.map((techId) => (
+                <option key={techId} value={techId}>
+                  {techId}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="changed">Changed Since Previous Snapshot</label>
+            <select id="changed" name="changed" defaultValue={filters.changed ?? ""}>
+              <option value="">All</option>
+              <option value="true">Changed Only</option>
+            </select>
+          </div>
+          <div style={{ alignSelf: "end" }}>
+            <button type="submit">Apply Filters</button>
+          </div>
+        </form>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Page</th>
+                <th>Classification</th>
+                <th>Mongo</th>
+                <th>Competitors</th>
+                <th>Changed</th>
+                <th>Fetched</th>
+              </tr>
+            </thead>
+            <tbody>
+              {snapshots.map((snapshot) => (
+                <tr key={snapshot._id?.toHexString()}>
+                  <td>
+                    <Link href={`/sites/${siteId}/snapshots/${snapshot._id?.toHexString()}`}>{snapshot.title || snapshot.canonicalUrl}</Link>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      <a href={snapshot.canonicalUrl} target="_blank" rel="noreferrer">
+                        {snapshot.canonicalUrl}
+                      </a>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={`badge ${snapshot.classification}`}>{snapshot.classification}</span>
+                  </td>
+                  <td>{snapshot.mentionCounts[PRIMARY_TECH_ID] ?? 0}</td>
+                  <td>{competitorTotal(snapshot.mentionCounts)}</td>
+                  <td>{snapshot.diff.changed ? "Yes" : "No"}</td>
+                  <td>{new Date(snapshot.fetchedAt).toLocaleString()}</td>
+                </tr>
+              ))}
+              {snapshots.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="muted">
+                    No pages found for the selected filters.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

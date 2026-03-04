@@ -1,0 +1,257 @@
+:root {
+  --bg: #f4f7f2;
+  --surface: #ffffff;
+  --surface-muted: #ecf3ea;
+  --text: #1b2a22;
+  --text-muted: #4d6357;
+  --accent: #145c3a;
+  --accent-soft: #dbf1e5;
+  --danger: #a22f2f;
+  --warning: #9a6a16;
+  --border: #d2dfd6;
+  --chart-1: #145c3a;
+  --chart-2: #1e7b51;
+  --chart-3: #3d935a;
+  --chart-4: #5e7f4a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(circle at top left, #e8f0e6 0%, #f7faf6 45%, #f0f4ee 100%);
+  color: var(--text);
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(90deg, #f0f6ee 0%, #f8faf7 100%);
+}
+
+.topbar-content {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 14px 20px;
+}
+
+.brand {
+  font-family: "IBM Plex Serif", Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+
+.container {
+  margin: 0 auto;
+  max-width: 1200px;
+  padding: 20px;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+}
+
+.grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 10px 25px rgba(26, 47, 35, 0.04);
+}
+
+.card-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+.btn {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+button.secondary,
+.btn.secondary {
+  background: var(--surface);
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+th,
+td {
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 8px;
+  vertical-align: top;
+}
+
+th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge.exclusive {
+  background: #dff3e6;
+  color: #1a633f;
+}
+
+.badge.comparative {
+  background: #fff0d0;
+  color: #8d5d0c;
+}
+
+.badge.absent {
+  background: #f0f0f0;
+  color: #4a4a4a;
+}
+
+.badge.alert-open {
+  background: #ffe7e7;
+  color: #9f2d2d;
+}
+
+.badge.alert-acknowledged {
+  background: #e6ece8;
+  color: #45634f;
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.metric-box {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+  padding: 10px;
+}
+
+.metric-value {
+  display: block;
+  font-weight: 700;
+  font-size: 22px;
+  margin-top: 4px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  background: #dfe8e1;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--chart-1), var(--chart-3));
+  transition: width 0.3s ease;
+}
+
+pre {
+  white-space: pre-wrap;
+  border: 1px solid var(--border);
+  background: #f8fbf8;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+@media (max-width: 720px) {
+  .container {
+    padding: 14px;
+  }
+
+  .topbar-content {
+    padding: 12px 14px;
+  }
+
+  .brand {
+    font-size: 18px;
+  }
+}

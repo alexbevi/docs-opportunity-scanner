@@ -1,0 +1,110 @@
+import Link from "next/link";
+
+import { PurgeSiteButton } from "@/components/purge-site-button";
+import { SiteCreateForm } from "@/components/site-create-form";
+import { RunSiteButton } from "@/components/run-site-button";
+import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
+import { getAlertsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
+import { ensureAppSetup } from "@/lib/api/bootstrap";
+
+export const dynamic = "force-dynamic";
+
+async function getDashboardRows() {
+  await ensureAppSetup();
+
+  const [sitesCollection, runsCollection, alertsCollection] = await Promise.all([
+    getSitesCollection(),
+    getScanRunsCollection(),
+    getAlertsCollection()
+  ]);
+
+  const sites = await sitesCollection.find({}).sort({ createdAt: -1 }).toArray();
+
+  return Promise.all(
+    sites.map(async (site) => {
+      const [latestRun, openAlertCount] = await Promise.all([
+        runsCollection.findOne(
+          { siteId: site._id },
+          {
+            sort: {
+              startedAt: -1
+            }
+          }
+        ),
+        alertsCollection.countDocuments({ siteId: site._id, status: "open" })
+      ]);
+
+      return {
+        site,
+        latestRun,
+        openAlertCount
+      };
+    })
+  );
+}
+
+export default async function HomePage() {
+  const rows = await getDashboardRows();
+
+  return (
+    <div className="grid" style={{ gap: 16 }}>
+      <SiteCreateForm />
+
+      <section className="card">
+        <h2 className="card-title">Tracked Sites</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Site</th>
+                <th>Base URL</th>
+                <th>Last Run</th>
+                <th>Progress</th>
+                <th>Mongo Coverage</th>
+                <th>Total Pages</th>
+                <th>Relevant Pages</th>
+                <th>Competitor-Only Pages</th>
+                <th>Open Alerts</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ site, latestRun, openAlertCount }) => (
+                <tr key={site._id?.toHexString()}>
+                  <td>
+                    <Link href={`/sites/${site._id?.toHexString()}`}>{site.name}</Link>
+                  </td>
+                  <td>
+                    <a href={site.baseUrl} target="_blank" rel="noreferrer">
+                      {site.baseUrl}
+                    </a>
+                  </td>
+                  <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
+                  <td>
+                    {site._id ? <SiteRunProgressInline siteId={site._id.toHexString()} initialRun={latestRun ?? null} /> : null}
+                  </td>
+                  <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
+                  <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
+                  <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
+                  <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
+                  <td>{openAlertCount}</td>
+                  <td style={{ display: "flex", gap: 8 }}>
+                    {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
+                    {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
+                  </td>
+                </tr>
+              ))}
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="muted">
+                    No sites yet. Create one above to start scanning.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

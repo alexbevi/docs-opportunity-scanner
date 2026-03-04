@@ -1,0 +1,44 @@
+{
+  "name": "docs-opportunity-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --ext .ts,.tsx",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "worker": "tsx src/scripts/worker.ts",
+    "scheduler": "tsx src/scripts/scheduler.ts",
+    "seed": "tsx src/scripts/seed.ts"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "cheerio": "^1.1.2",
+    "diff": "^8.0.2",
+    "fast-xml-parser": "^5.3.1",
+    "jsdom": "^26.1.0",
+    "mongodb": "^6.17.0",
+    "next": "^16.1.6",
+    "node-cron": "^4.2.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "recharts": "^3.3.0",
+    "turndown": "^7.2.2",
+    "undici": "^7.16.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^28.0.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.1.9",
+    "@types/turndown": "^5.0.6",
+    "eslint": "^9.34.0",
+    "eslint-config-next": "^16.1.6",
+    "tsx": "^4.20.4",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

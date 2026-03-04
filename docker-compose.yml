@@ -1,0 +1,41 @@
+version: "3.9"
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - mongo
+    ports:
+      - "3000:3000"
+    command: npm run start
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - mongo
+    command: npm run worker
+
+  scheduler:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - mongo
+    command: npm run scheduler
+
+volumes:
+  mongo-data:

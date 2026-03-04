@@ -1,0 +1,174 @@
+import { load } from "cheerio";
+
+import { fetchRobotsRules, isAllowedByRobots, type RobotsRules } from "@/lib/crawler/robots";
+import { discoverSitemapUrls } from "@/lib/crawler/sitemaps";
+import { env } from "@/lib/env";
+import { isInternalUrl, normalizeUrl, resolveLinkUrl } from "@/lib/utils/url";
+import type { RobotsPolicy } from "@/types/domain";
+
+export interface DiscoveryOptions {
+  baseUrl: string;
+  maxPages: number;
+  maxRunMinutes: number;
+  robotsPolicy: RobotsPolicy;
+}
+
+export interface DiscoveryResult {
+  urls: string[];
+  robotsRules: RobotsRules;
+  sources: {
+    sitemapCount: number;
+    crawlCount: number;
+  };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function crawlFallback(
+  baseUrl: string,
+  maxPages: number,
+  maxRunMinutes: number,
+  robotsRules: RobotsRules,
+  robotsPolicy: RobotsPolicy
+): Promise<string[]> {
+  const visited = new Set<string>();
+  const discovered = new Set<string>();
+  const queue: string[] = [];
+
+  const startedAt = Date.now();
+  const maxRunMs = maxRunMinutes * 60 * 1000;
+  const crawlDelayMs =
+    robotsPolicy === "respect" && robotsRules.crawlDelaySeconds !== null
+      ? robotsRules.crawlDelaySeconds * 1000
+      : Math.ceil(1000 / Math.max(env.RATE_LIMIT_PER_SECOND, 0.1));
+
+  let seed: string;
+  try {
+    seed = normalizeUrl(baseUrl);
+  } catch {
+    return [];
+  }
+
+  queue.push(seed);
+
+  while (queue.length > 0 && discovered.size < maxPages) {
+    if (Date.now() - startedAt > maxRunMs) {
+      break;
+    }
+
+    const currentUrl = queue.shift();
+    if (!currentUrl || visited.has(currentUrl)) {
+      continue;
+    }
+
+    visited.add(currentUrl);
+
+    if (robotsPolicy === "respect" && !isAllowedByRobots(currentUrl, robotsRules)) {
+      continue;
+    }
+
+    try {
+      const response = await fetch(currentUrl, {
+        headers: {
+          "user-agent": "docs-opportunity-scanner/1.0"
+        }
+      });
+
+      if (!response.ok) {
+        await sleep(crawlDelayMs);
+        continue;
+      }
+
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.includes("text/html")) {
+        await sleep(crawlDelayMs);
+        continue;
+      }
+
+      const html = await response.text();
+      discovered.add(currentUrl);
+
+      const $ = load(html);
+      $("a[href]").each((_, element) => {
+        const href = $(element).attr("href");
+        if (!href) {
+          return;
+        }
+
+        const resolved = resolveLinkUrl(href, currentUrl);
+        if (!resolved) {
+          return;
+        }
+
+        if (!isInternalUrl(resolved, baseUrl)) {
+          return;
+        }
+
+        if (visited.has(resolved)) {
+          return;
+        }
+
+        if (robotsPolicy === "respect" && !isAllowedByRobots(resolved, robotsRules)) {
+          return;
+        }
+
+        queue.push(resolved);
+      });
+
+      await sleep(crawlDelayMs);
+    } catch {
+      await sleep(crawlDelayMs);
+    }
+  }
+
+  return Array.from(discovered);
+}
+
+export async function discoverDocsUrls(options: DiscoveryOptions): Promise<DiscoveryResult> {
+  const robotsRules =
+    options.robotsPolicy === "respect"
+      ? await fetchRobotsRules(options.baseUrl)
+      : {
+          disallow: [],
+          allow: [],
+          crawlDelaySeconds: null,
+          sitemaps: []
+        };
+
+  const sitemapResult = await discoverSitemapUrls(
+    options.baseUrl,
+    robotsRules.sitemaps,
+    options.maxPages
+  );
+
+  const sitemapUrls =
+    options.robotsPolicy === "respect"
+      ? sitemapResult.urls.filter((url) => isAllowedByRobots(url, robotsRules))
+      : sitemapResult.urls;
+
+  const remainingCapacity = Math.max(0, options.maxPages - sitemapUrls.length);
+
+  let fallbackUrls: string[] = [];
+  if (sitemapUrls.length === 0 || (sitemapUrls.length < options.maxPages * 0.2 && remainingCapacity > 0)) {
+    fallbackUrls = await crawlFallback(
+      options.baseUrl,
+      remainingCapacity > 0 ? remainingCapacity : options.maxPages,
+      options.maxRunMinutes,
+      robotsRules,
+      options.robotsPolicy
+    );
+  }
+
+  const merged = Array.from(new Set([...sitemapUrls, ...fallbackUrls])).slice(0, options.maxPages);
+
+  return {
+    urls: merged,
+    robotsRules,
+    sources: {
+      sitemapCount: sitemapUrls.length,
+      crawlCount: fallbackUrls.length
+    }
+  };
+}
