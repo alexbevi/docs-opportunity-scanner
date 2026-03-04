@@ -87,7 +87,7 @@ export default async function HomePage() {
   const rows = await getDashboardRows();
 
   return (
-    <div className="grid" style={{ gap: 16 }}>
+    <div className="grid" style={{ gap: 12 }}>
       <SiteCreateForm />
 
       <UiCard as="section">
@@ -130,7 +130,7 @@ export default async function HomePage() {
                   <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
                   <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
                   <td>{openAlertCount}</td>
-                  <td style={{ display: "flex", gap: 8 }}>
+                  <td style={{ display: "flex", gap: 6 }}>
                     {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
                     {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
                   </td>

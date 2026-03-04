@@ -51,8 +51,8 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
   const snapshotMarkdown = snapshot.markdown.slice(0, 20000);
 
   return (
-    <div className="grid" style={{ gap: 16 }}>
-      <UiCard as="section" className="grid" style={{ gap: 10 }}>
+    <div className="grid" style={{ gap: 12 }}>
+      <UiCard as="section" className="grid" style={{ gap: 8 }}>
         <div>
           <Link href={`/sites/${siteId}`}>Back to site</Link>
         </div>
@@ -116,7 +116,7 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
       <UiCard as="section">
         <h2 className="card-title">Relevant Excerpts</h2>
         {snapshot.excerpts.length === 0 ? <p className="muted">No excerpts captured.</p> : null}
-        <div className="grid" style={{ gap: 10 }}>
+        <div className="grid" style={{ gap: 8 }}>
           {snapshot.excerpts.map((excerpt, index) => (
             <article key={`${excerpt.techId}-${index}`} className="metric-box">
               <strong>{excerpt.techId}</strong>

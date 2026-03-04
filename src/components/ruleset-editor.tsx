@@ -73,7 +73,7 @@ export function RulesetEditor({ siteId, source, competitors, expressionRules }: 
 
   return (
     <LgCard as="section" className="lg-card">
-      <form onSubmit={onSubmit} className="grid" style={{ gap: 12 }}>
+      <form onSubmit={onSubmit} className="grid" style={{ gap: 10 }}>
         <LgH2 className="card-title">Keyword Rules</LgH2>
         <LgBody className="muted" style={{ margin: 0 }}>
           Active source: <strong>{source === "site" ? "Site Override" : "Global Default"}</strong>

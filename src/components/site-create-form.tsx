@@ -81,7 +81,7 @@ export function SiteCreateForm() {
 
   return (
     <LgCard as="section" className="lg-card">
-      <form onSubmit={onSubmit} className="grid" style={{ gap: 12 }}>
+      <form onSubmit={onSubmit} className="grid" style={{ gap: 10 }}>
         <LgH2 className="card-title">Create Site</LgH2>
         <div className="form-grid">
           <LgTextInput

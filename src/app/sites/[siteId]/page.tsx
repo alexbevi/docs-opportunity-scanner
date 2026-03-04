@@ -201,9 +201,9 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
   const latestRun = runs[0];
 
   return (
-    <div className="grid" style={{ gap: 16 }}>
-      <UiCard as="section" className="grid" style={{ gap: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+    <div className="grid" style={{ gap: 12 }}>
+      <UiCard as="section" className="grid" style={{ gap: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ margin: 0 }}>{site.name}</h1>
             <p className="muted" style={{ margin: "6px 0 0" }}>
@@ -212,7 +212,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
               </a>
             </p>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 6 }}>
             {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
             {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
           </div>
@@ -257,7 +257,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
       ) : null}
 
       {latestRun ? (
-        <UiCard as="section" className="grid" style={{ gap: 12 }}>
+        <UiCard as="section" className="grid" style={{ gap: 10 }}>
           <h2 className="card-title">Latest Match Details</h2>
           <div className="grid grid-2">
             <div>
@@ -390,7 +390,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
         </div>
       </UiCard>
 
-      <UiCard as="section" className="grid" style={{ gap: 12 }}>
+      <UiCard as="section" className="grid" style={{ gap: 10 }}>
         <h2 className="card-title">Page Drilldown</h2>
 
         <form method="GET" className="form-grid">

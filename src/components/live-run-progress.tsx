@@ -119,7 +119,7 @@ export function LiveRunProgress({
         : ProgressVariant.Info;
 
   return (
-    <LgCard as="section" className="lg-card grid" style={{ gap: 10 }}>
+    <LgCard as="section" className="lg-card grid" style={{ gap: 8 }}>
       <LgH2 className="card-title">Live Scrape Progress</LgH2>
 
       <div className="status-row">
