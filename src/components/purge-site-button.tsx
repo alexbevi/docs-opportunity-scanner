@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function PurgeSiteButton({ siteId, redirectToHome = false }: { siteId: string; redirectToHome?: boolean }) {
+export function PurgeSiteButton({ siteId }: { siteId: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function onClick() {
     const confirmed = window.confirm(
-      "Purge this tracked site and all related runs, snapshots, alerts, metrics, and site rules? This cannot be undone."
+      "Purge all scraped data for this site (runs, snapshots, alerts, and metrics)? The site configuration will be kept. This cannot be undone."
     );
 
     if (!confirmed) {
@@ -28,12 +28,6 @@ export function PurgeSiteButton({ siteId, redirectToHome = false }: { siteId: st
       if (!response.ok) {
         const body = (await response.json()) as { error?: string };
         throw new Error(body.error ?? "Failed to purge site");
-      }
-
-      if (redirectToHome) {
-        router.push("/");
-        router.refresh();
-        return;
       }
 
       router.refresh();

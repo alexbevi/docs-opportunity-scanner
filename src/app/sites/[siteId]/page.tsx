@@ -155,7 +155,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
-            {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} redirectToHome /> : null}
+            {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
           </div>
         </div>
 

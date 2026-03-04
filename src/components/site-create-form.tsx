@@ -13,7 +13,8 @@ export function SiteCreateForm() {
     setLoading(true);
     setError(null);
 
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const payload = {
       name: String(formData.get("name") ?? ""),
       baseUrl: String(formData.get("baseUrl") ?? ""),
@@ -38,7 +39,7 @@ export function SiteCreateForm() {
         throw new Error(body.error ?? "Failed to create site");
       }
 
-      event.currentTarget.reset();
+      form.reset();
       router.refresh();
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : "Failed to create site");
@@ -86,11 +87,11 @@ export function SiteCreateForm() {
           />
         </div>
       </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+      {error ? <span style={{ color: "var(--danger)" }}>{error}</span> : null}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button type="submit" disabled={loading}>
           {loading ? "Creating..." : "Create Site"}
         </button>
-        {error ? <span style={{ color: "var(--danger)" }}>{error}</span> : null}
       </div>
     </form>
   );

@@ -21,7 +21,7 @@ Dashboard application to crawl documentation websites, store markdown snapshots 
 - Page classification: `exclusive`, `comparative`, `absent`, plus `competitorOnly`
 - Snapshot diffing and mention delta tracking
 - Live scrape progress indicator with auto-refresh (`processed/total`, relevant pages, errors)
-- Purge action per site to delete all stored site data
+- Purge action per site to delete scraped contents while preserving site configuration
 - Alert generation for:
   - new competitor mentions
   - MongoDB mention drop >= 20% vs trailing 3-run baseline
