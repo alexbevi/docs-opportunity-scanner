@@ -12,7 +12,7 @@ import {
   getScanRunsCollection,
   getSitesCollection
 } from "@/lib/db/collections";
-import { normalizeBaseUrl, normalizeHost } from "@/lib/utils/url";
+import { normalizeBaseUrl, normalizeSiteRoot } from "@/lib/utils/url";
 
 interface Params {
   params: Promise<{ siteId: string }>;
@@ -45,13 +45,23 @@ export async function PATCH(request: NextRequest, context: Params) {
     if (input.languageScope !== undefined) updates.languageScope = input.languageScope;
     if (input.status !== undefined) updates.status = input.status;
 
+    const sites = await getSitesCollection();
     if (input.baseUrl !== undefined) {
       const baseUrl = normalizeBaseUrl(input.baseUrl);
+      const normalizedRoot = normalizeSiteRoot(baseUrl);
+
+      const conflicting = await sites.findOne({
+        _id: { $ne: objectId },
+        normalizedRoot
+      });
+      if (conflicting) {
+        return badRequest("A site with this base URL root already exists");
+      }
+
       updates.baseUrl = baseUrl;
-      updates.normalizedHost = normalizeHost(baseUrl);
+      updates.normalizedRoot = normalizedRoot;
     }
 
-    const sites = await getSitesCollection();
     const result = await sites.findOneAndUpdate(
       { _id: objectId },
       {

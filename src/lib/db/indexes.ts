@@ -7,6 +7,7 @@ import {
   getScanRunsCollection,
   getSitesCollection
 } from "@/lib/db/collections";
+import { normalizeSiteRoot } from "@/lib/utils/url";
 
 let initialized = false;
 
@@ -25,8 +26,47 @@ export async function ensureIndexes(): Promise<void> {
     getDailyMetricsCollection()
   ]);
 
+  const sitesNeedingRoot = await sites
+    .find(
+      {
+        $or: [
+          { normalizedRoot: { $exists: false } },
+          { normalizedRoot: null },
+          { normalizedRoot: "" }
+        ]
+      },
+      {
+        projection: {
+          _id: 1,
+          baseUrl: 1
+        }
+      }
+    )
+    .toArray();
+
+  for (const site of sitesNeedingRoot) {
+    if (!site._id || typeof site.baseUrl !== "string" || site.baseUrl.length === 0) {
+      continue;
+    }
+
+    await sites.updateOne(
+      { _id: site._id },
+      {
+        $set: {
+          normalizedRoot: normalizeSiteRoot(site.baseUrl)
+        }
+      }
+    );
+  }
+
+  try {
+    await sites.dropIndex("normalizedHost_1");
+  } catch {
+    // Index may not exist in fresh environments.
+  }
+
   await Promise.all([
-    sites.createIndex({ normalizedHost: 1 }, { unique: true }),
+    sites.createIndex({ normalizedRoot: 1 }, { unique: true }),
     sites.createIndex({ status: 1 }),
     rulesets.createIndex({ scope: 1, siteId: 1, isActive: 1 }),
     jobs.createIndex({ status: 1, scheduledAt: 1 }),

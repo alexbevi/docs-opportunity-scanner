@@ -1,5 +1,5 @@
 import TurndownService from "turndown";
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 import { Readability } from "@mozilla/readability";
 import { load } from "cheerio";
 
@@ -14,13 +14,26 @@ function normalizeMarkdown(markdown: string): string {
     .trim();
 }
 
+function stripInlineStyles(html: string): string {
+  return html.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+}
+
 const turndown = new TurndownService({
   headingStyle: "atx",
   codeBlockStyle: "fenced"
 });
 
 function extractMainHtml(html: string, url: string): { title: string; contentHtml: string; language: string } {
-  const dom = new JSDOM(html, { url });
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on("jsdomError", (error) => {
+    const message = error?.message ?? String(error);
+    if (message.includes("Could not parse CSS stylesheet")) {
+      return;
+    }
+    console.warn(`[crawler] JSDOM parse warning for ${url}: ${message}`);
+  });
+
+  const dom = new JSDOM(stripInlineStyles(html), { url, virtualConsole });
   const document = dom.window.document;
   const lang = document.documentElement.lang || "unknown";
 

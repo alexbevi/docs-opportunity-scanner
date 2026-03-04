@@ -12,7 +12,7 @@ import {
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 import { badRequest, internalError, ok } from "@/lib/api/response";
 import { createSiteSchema } from "@/lib/api/validation";
-import { normalizeBaseUrl, normalizeHost } from "@/lib/utils/url";
+import { normalizeBaseUrl, normalizeSiteRoot } from "@/lib/utils/url";
 
 export async function GET() {
   try {
@@ -71,19 +71,19 @@ export async function POST(request: NextRequest) {
 
     const input = parsed.data;
     const baseUrl = normalizeBaseUrl(input.baseUrl);
-    const normalizedHost = normalizeHost(baseUrl);
+    const normalizedRoot = normalizeSiteRoot(baseUrl);
 
     const sites = await getSitesCollection();
-    const existing = await sites.findOne({ normalizedHost });
+    const existing = await sites.findOne({ normalizedRoot });
     if (existing) {
-      return badRequest("A site with this host already exists");
+      return badRequest("A site with this base URL root already exists");
     }
 
     const now = new Date();
     const siteDoc = {
       name: input.name,
       baseUrl,
-      normalizedHost,
+      normalizedRoot,
       status: "active" as const,
       robotsPolicy: input.robotsPolicy,
       scheduleCron: input.scheduleCron ?? null,

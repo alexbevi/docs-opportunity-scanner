@@ -17,6 +17,27 @@ export function normalizeHost(raw: string): string {
   return parsed.host.toLowerCase();
 }
 
+function normalizePathname(pathname: string): string {
+  if (!pathname || pathname === "/") {
+    return "/";
+  }
+
+  const normalized = pathname.replace(/\/+$/, "");
+  return normalized || "/";
+}
+
+export function getBasePath(raw: string): string {
+  const parsed = new URL(raw);
+  return normalizePathname(parsed.pathname);
+}
+
+export function normalizeSiteRoot(raw: string): string {
+  const parsed = new URL(normalizeBaseUrl(raw));
+  const host = parsed.host.toLowerCase();
+  const path = normalizePathname(parsed.pathname);
+  return `${host}${path}`;
+}
+
 export function normalizeUrl(raw: string): string {
   const parsed = new URL(raw);
   parsed.hash = "";
@@ -34,7 +55,18 @@ export function isInternalUrl(candidate: string, baseUrl: string): boolean {
   try {
     const parsedCandidate = new URL(candidate);
     const parsedBase = new URL(baseUrl);
-    return parsedCandidate.host.toLowerCase() === parsedBase.host.toLowerCase();
+    if (parsedCandidate.host.toLowerCase() !== parsedBase.host.toLowerCase()) {
+      return false;
+    }
+
+    const basePath = normalizePathname(parsedBase.pathname);
+    const candidatePath = normalizePathname(parsedCandidate.pathname);
+
+    if (basePath === "/") {
+      return true;
+    }
+
+    return candidatePath === basePath || candidatePath.startsWith(`${basePath}/`);
   } catch {
     return false;
   }

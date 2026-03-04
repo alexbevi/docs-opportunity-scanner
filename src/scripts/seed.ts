@@ -1,7 +1,7 @@
 import { ensureIndexes } from "@/lib/db/indexes";
 import { getSitesCollection } from "@/lib/db/collections";
 import { ensureGlobalRuleset } from "@/lib/rules/defaults";
-import { normalizeBaseUrl, normalizeHost } from "@/lib/utils/url";
+import { normalizeBaseUrl, normalizeSiteRoot } from "@/lib/utils/url";
 import { DEFAULT_MAX_PAGES, DEFAULT_MAX_RUN_MINUTES } from "@/lib/constants";
 
 async function main(): Promise<void> {
@@ -11,13 +11,13 @@ async function main(): Promise<void> {
   const sites = await getSitesCollection();
 
   const sampleUrl = normalizeBaseUrl("https://docs.langchain.com");
-  const existing = await sites.findOne({ normalizedHost: normalizeHost(sampleUrl) });
+  const existing = await sites.findOne({ normalizedRoot: normalizeSiteRoot(sampleUrl) });
 
   if (!existing) {
     await sites.insertOne({
       name: "LangChain Docs",
       baseUrl: sampleUrl,
-      normalizedHost: normalizeHost(sampleUrl),
+      normalizedRoot: normalizeSiteRoot(sampleUrl),
       status: "active",
       robotsPolicy: "respect",
       scheduleCron: null,

@@ -16,7 +16,8 @@ export interface Site {
   _id?: ObjectId;
   name: string;
   baseUrl: string;
-  normalizedHost: string;
+  normalizedRoot: string;
+  normalizedHost?: string;
   status: SiteStatus;
   robotsPolicy: RobotsPolicy;
   scheduleCron?: string | null;
