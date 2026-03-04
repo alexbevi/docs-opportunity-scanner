@@ -155,7 +155,11 @@ export async function runWorkerCycle(): Promise<number> {
   await ensureIndexes();
   await ensureGlobalRuleset();
 
-  const recovered = await recoverStaleRunningJobs(env.WORKER_STALE_JOB_THRESHOLD_MS);
+  const recoveryThresholdMs = Math.min(
+    env.WORKER_STALE_JOB_THRESHOLD_MS,
+    env.WORKER_HEARTBEAT_INTERVAL_MS * 2
+  );
+  const recovered = await recoverStaleRunningJobs(recoveryThresholdMs);
   if (recovered.staleJobsFailed > 0 || recovered.replacementJobsQueued > 0 || recovered.runsCancelled > 0) {
     console.warn(
       `[worker] Recovered stale jobs: failed=${recovered.staleJobsFailed}, queued replacements=${recovered.replacementJobsQueued}, cancelled stale runs=${recovered.runsCancelled}`

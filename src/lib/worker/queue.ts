@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 
 import { getScanJobsCollection, getScanRunsCollection } from "@/lib/db/collections";
+import { env } from "@/lib/env";
 import type { JobTrigger, ScanJob } from "@/types/domain";
 
 let lastRoundRobinSiteId: string | null = null;
@@ -40,7 +41,27 @@ export async function enqueueScanJob(siteId: ObjectId, trigger: JobTrigger): Pro
 
 export async function claimNextPendingJob(): Promise<ScanJob | null> {
   const jobs = await getScanJobsCollection();
-  const now = new Date();
+  const firstClaimAttempt = await claimPendingJobRoundRobin(jobs, new Date());
+  if (firstClaimAttempt) {
+    return firstClaimAttempt;
+  }
+
+  const recoveryThresholdMs = Math.min(
+    env.WORKER_STALE_JOB_THRESHOLD_MS,
+    env.WORKER_HEARTBEAT_INTERVAL_MS * 2
+  );
+  const recovered = await recoverStaleRunningJobs(recoveryThresholdMs);
+  if (recovered.replacementJobsQueued === 0) {
+    return null;
+  }
+
+  return claimPendingJobRoundRobin(jobs, new Date());
+}
+
+async function claimPendingJobRoundRobin(
+  jobs: Awaited<ReturnType<typeof getScanJobsCollection>>,
+  now: Date
+): Promise<ScanJob | null> {
   const candidateSiteDocs = await jobs
     .aggregate<{ _id: ObjectId; earliestScheduledAt: Date }>([
       {
