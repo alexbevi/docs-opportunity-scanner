@@ -12,6 +12,7 @@ import {
 } from "@/components/trend-charts";
 import { RulesetEditor } from "@/components/ruleset-editor";
 import { RunSiteButton } from "@/components/run-site-button";
+import { SiteSectionsTabs } from "@/components/site-sections-tabs";
 import { StatusBadge } from "@/components/status-badge";
 import { UiCard } from "@/components/ui-card";
 import { DEFAULT_COMPETITOR_IDS, PRIMARY_TECH_ID } from "@/lib/constants";
@@ -200,6 +201,155 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
   }));
 
   const latestRun = runs[0];
+  const statsSection = (
+    <div className="grid" style={{ gap: 12 }}>
+      {site._id ? (
+        <LiveRunProgress siteId={site._id.toHexString()} initialRun={toLiveRunProgressPayload(latestRun)} />
+      ) : null}
+
+      <section className="grid grid-2">
+        <UiCard as="article">
+          <h2 className="card-title">Mention Trend (Per Run)</h2>
+          <MentionTrendChart data={runSeries} />
+        </UiCard>
+        <UiCard as="article">
+          <h2 className="card-title">Coverage Trend (Daily)</h2>
+          <CoverageTrendChart data={dailySeries} />
+        </UiCard>
+      </section>
+
+      <UiCard as="section">
+        <h2 className="card-title">Classification Trend</h2>
+        <ClassificationTrendChart data={runSeries} />
+      </UiCard>
+    </div>
+  );
+  const matchDetailsSection = latestRun ? (
+    <UiCard as="section" className="grid" style={{ gap: 10 }}>
+      <h2 className="card-title">Latest Match Details</h2>
+      <div className="grid grid-2">
+        <div>
+          <h3 style={{ marginTop: 0 }}>Pages With Mentions By Technology</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Technology</th>
+                  <th>Pages Matched</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {})
+                  .filter(([, count]) => count > 0)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([techId, count]) => (
+                    <tr key={techId}>
+                      <td>{techId}</td>
+                      <td>{count}</td>
+                    </tr>
+                  ))}
+                {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {}).filter(([, count]) => count > 0)
+                  .length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="muted">
+                      No technology matches recorded for this run.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 style={{ marginTop: 0 }}>Rule Match Counts</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rule</th>
+                  <th>Matched Pages</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {})
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([ruleId, count]) => (
+                    <tr key={ruleId}>
+                      <td>{ruleId}</td>
+                      <td>{count}</td>
+                    </tr>
+                  ))}
+                {Object.keys(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {}).length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="muted">
+                      No rule matches recorded for this run.
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </UiCard>
+  ) : (
+    <UiCard as="section">
+      <h2 className="card-title">Latest Match Details</h2>
+      <p className="muted" style={{ marginBottom: 0 }}>
+        No run data available yet.
+      </p>
+    </UiCard>
+  );
+  const rulesSection = (
+    <RulesetEditor
+      siteId={siteId}
+      source={rulesetSource}
+      competitors={activeRuleset.competitors}
+      expressionRules={activeRuleset.expressionRules}
+    />
+  );
+  const alertsSection = (
+    <UiCard as="section">
+      <h2 className="card-title">Open Alerts</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Created</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Title</th>
+              <th>Details</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {openAlerts.map((alert) => (
+              <tr key={alert._id?.toHexString()}>
+                <td>{new Date(alert.createdAt).toLocaleString()}</td>
+                <td>{alert.type}</td>
+                <td>
+                  <StatusBadge value={alert.severity} context="severity" />
+                </td>
+                <td>{alert.title}</td>
+                <td>{alert.details}</td>
+                <td>
+                  {alert._id ? <AckAlertButton alertId={alert._id.toHexString()} disabled={alert.status !== "open"} /> : null}
+                </td>
+              </tr>
+            ))}
+            {openAlerts.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  No open alerts.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </UiCard>
+  );
 
   return (
     <div className="grid" style={{ gap: 12 }}>
@@ -256,143 +406,12 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
         </div>
       </UiCard>
 
-      {site._id ? (
-        <LiveRunProgress siteId={site._id.toHexString()} initialRun={toLiveRunProgressPayload(latestRun)} />
-      ) : null}
-
-      {latestRun ? (
-        <UiCard as="section" className="grid" style={{ gap: 10 }}>
-          <h2 className="card-title">Latest Match Details</h2>
-          <div className="grid grid-2">
-            <div>
-              <h3 style={{ marginTop: 0 }}>Pages With Mentions By Technology</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Technology</th>
-                      <th>Pages Matched</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {})
-                      .filter(([, count]) => count > 0)
-                      .sort((a, b) => b[1] - a[1])
-                      .map(([techId, count]) => (
-                        <tr key={techId}>
-                          <td>{techId}</td>
-                          <td>{count}</td>
-                        </tr>
-                      ))}
-                    {Object.entries(latestRun.summaryMetrics.matchDetails.pagesWithTech ?? {}).filter(([, count]) => count > 0)
-                      .length === 0 ? (
-                      <tr>
-                        <td colSpan={2} className="muted">
-                          No technology matches recorded for this run.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div>
-              <h3 style={{ marginTop: 0 }}>Rule Match Counts</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Rule</th>
-                      <th>Matched Pages</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {})
-                      .sort((a, b) => b[1] - a[1])
-                      .map(([ruleId, count]) => (
-                        <tr key={ruleId}>
-                          <td>{ruleId}</td>
-                          <td>{count}</td>
-                        </tr>
-                      ))}
-                    {Object.keys(latestRun.summaryMetrics.matchDetails.ruleMatches ?? {}).length === 0 ? (
-                      <tr>
-                        <td colSpan={2} className="muted">
-                          No rule matches recorded for this run.
-                        </td>
-                      </tr>
-                    ) : null}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </UiCard>
-      ) : null}
-
-      <section className="grid grid-2">
-        <UiCard as="article">
-          <h2 className="card-title">Mention Trend (Per Run)</h2>
-          <MentionTrendChart data={runSeries} />
-        </UiCard>
-        <UiCard as="article">
-          <h2 className="card-title">Coverage Trend (Daily)</h2>
-          <CoverageTrendChart data={dailySeries} />
-        </UiCard>
-      </section>
-
-      <UiCard as="section">
-        <h2 className="card-title">Classification Trend</h2>
-        <ClassificationTrendChart data={runSeries} />
-      </UiCard>
-
-      <RulesetEditor
-        siteId={siteId}
-        source={rulesetSource}
-        competitors={activeRuleset.competitors}
-        expressionRules={activeRuleset.expressionRules}
+      <SiteSectionsTabs
+        stats={statsSection}
+        matchDetails={matchDetailsSection}
+        rules={rulesSection}
+        alerts={alertsSection}
       />
-
-      <UiCard as="section">
-        <h2 className="card-title">Open Alerts</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Created</th>
-                <th>Type</th>
-                <th>Severity</th>
-                <th>Title</th>
-                <th>Details</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {openAlerts.map((alert) => (
-                <tr key={alert._id?.toHexString()}>
-                  <td>{new Date(alert.createdAt).toLocaleString()}</td>
-                  <td>{alert.type}</td>
-                  <td>
-                    <StatusBadge value={alert.severity} context="severity" />
-                  </td>
-                  <td>{alert.title}</td>
-                  <td>{alert.details}</td>
-                  <td>
-                    {alert._id ? <AckAlertButton alertId={alert._id.toHexString()} disabled={alert.status !== "open"} /> : null}
-                  </td>
-                </tr>
-              ))}
-              {openAlerts.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="muted">
-                    No open alerts.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </UiCard>
 
       <UiCard as="section" className="grid" style={{ gap: 10 }}>
         <h2 className="card-title">Page Drilldown</h2>
