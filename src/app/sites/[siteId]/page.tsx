@@ -2,17 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AckAlertButton } from "@/components/ack-alert-button";
-import { CancelScanButton } from "@/components/cancel-scan-button";
-import { DeleteSiteButton } from "@/components/delete-site-button";
 import { LiveRunProgress } from "@/components/live-run-progress";
-import { PurgeSiteButton } from "@/components/purge-site-button";
+import { SiteActionButtons } from "@/components/site-action-buttons";
 import {
   ClassificationTrendChart,
   CoverageTrendChart,
   MentionTrendChart
 } from "@/components/trend-charts";
 import { RulesetEditor } from "@/components/ruleset-editor";
-import { RunSiteButton } from "@/components/run-site-button";
 import { SiteSectionsTabs } from "@/components/site-sections-tabs";
 import { StatusBadge } from "@/components/status-badge";
 import { UiCard } from "@/components/ui-card";
@@ -379,15 +376,12 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
           </div>
           <div style={{ display: "flex", gap: 6 }}>
             {site._id ? (
-              isJobRunning ? (
-                <CancelScanButton siteId={site._id.toHexString()} />
-              ) : (
-                <>
-                  <RunSiteButton siteId={site._id.toHexString()} />
-                  <PurgeSiteButton siteId={site._id.toHexString()} />
-                  <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} redirectToHome />
-                </>
-              )
+              <SiteActionButtons
+                siteId={site._id.toHexString()}
+                siteName={site.name}
+                redirectToHome
+                initialIsRunning={isJobRunning}
+              />
             ) : null}
           </div>
         </div>

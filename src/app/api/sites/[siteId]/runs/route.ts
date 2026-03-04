@@ -23,15 +23,22 @@ export async function GET(_request: NextRequest, context: Params) {
     const limit = limitParam ? Math.max(1, Math.min(500, Number(limitParam))) : 100;
 
     const runs = await getScanRunsCollection();
-    const items = await runs
-      .find({
-        siteId: objectId
+    const jobs = await getScanJobsCollection();
+    const [items, runningJobs] = await Promise.all([
+      runs
+        .find({
+          siteId: objectId
+        })
+        .sort({ startedAt: -1 })
+        .limit(Number.isFinite(limit) ? limit : 100)
+        .toArray(),
+      jobs.countDocuments({
+        siteId: objectId,
+        status: "running"
       })
-      .sort({ startedAt: -1 })
-      .limit(Number.isFinite(limit) ? limit : 100)
-      .toArray();
+    ]);
 
-    return ok({ items });
+    return ok({ items, isJobRunning: runningJobs > 0 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to list runs";
     return internalError(message);

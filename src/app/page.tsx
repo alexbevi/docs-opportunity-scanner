@@ -1,11 +1,8 @@
-import { DeleteSiteButton } from "@/components/delete-site-button";
 import Link from "next/link";
 
-import { CancelScanButton } from "@/components/cancel-scan-button";
-import { PurgeSiteButton } from "@/components/purge-site-button";
+import { SiteActionButtons } from "@/components/site-action-buttons";
 import { SiteCreateForm } from "@/components/site-create-form";
 import { SiteNameInlineEditor } from "@/components/site-name-inline-editor";
-import { RunSiteButton } from "@/components/run-site-button";
 import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
 import { UiCard } from "@/components/ui-card";
 import { getAlertsCollection, getScanJobsCollection, getScanRunsCollection, getSitesCollection } from "@/lib/db/collections";
@@ -147,15 +144,11 @@ export default async function HomePage() {
                   <td>{openAlertCount}</td>
                   <td style={{ display: "flex", gap: 6 }}>
                     {site._id ? (
-                      isJobRunning ? (
-                        <CancelScanButton siteId={site._id.toHexString()} />
-                      ) : (
-                        <>
-                          <RunSiteButton siteId={site._id.toHexString()} />
-                          <PurgeSiteButton siteId={site._id.toHexString()} />
-                          <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} />
-                        </>
-                      )
+                      <SiteActionButtons
+                        siteId={site._id.toHexString()}
+                        siteName={site.name}
+                        initialIsRunning={isJobRunning}
+                      />
                     ) : null}
                   </td>
                 </tr>
