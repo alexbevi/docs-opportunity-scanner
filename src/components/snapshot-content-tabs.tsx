@@ -8,6 +8,7 @@ interface SnapshotContentTabsProps {
   markdown: string;
   highlightTerms?: string[];
   highlightedTechId?: string | null;
+  initialTab?: SnapshotTab;
 }
 
 type SnapshotTab = "markdown" | "preview";
@@ -34,6 +35,18 @@ function buildHighlightRegex(terms: string[]): RegExp | null {
     .map((term) => escapeRegex(term).replace(/\s+/g, "\\s+"));
 
   return new RegExp(`\\b(?:${parts.join("|")})\\b`, "gi");
+}
+
+function normalizeHighlightKey(terms: string[]): string {
+  const normalized = Array.from(
+    new Set(
+      terms
+        .map((term) => term.trim().toLowerCase())
+        .filter((term) => term.length > 0)
+    )
+  );
+
+  return normalized.sort().join("|");
 }
 
 function clearHighlights(container: HTMLElement): void {
@@ -121,16 +134,38 @@ function applyHighlights(container: HTMLElement, regex: RegExp): void {
   }
 }
 
+function findNavigationTarget(mark: HTMLElement): HTMLElement {
+  const block = mark.closest("p, li, blockquote, td, th, h1, h2, h3, h4, h5, h6");
+  if (block instanceof HTMLElement) {
+    return block;
+  }
+
+  return mark;
+}
+
 export function SnapshotContentTabs({
   markdown,
   highlightTerms = [],
-  highlightedTechId = null
+  highlightedTechId = null,
+  initialTab = "markdown"
 }: SnapshotContentTabsProps) {
-  const [activeTab, setActiveTab] = useState<SnapshotTab>("markdown");
+  const [activeTab, setActiveTab] = useState<SnapshotTab>(initialTab);
+  const [activeMatchIndex, setActiveMatchIndex] = useState(0);
   const markdownRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const matchesRef = useRef<HTMLElement[]>([]);
 
   const highlightRegex = useMemo(() => buildHighlightRegex(highlightTerms), [highlightTerms]);
+  const highlightKey = useMemo(() => normalizeHighlightKey(highlightTerms), [highlightTerms]);
+  const matchCount = useMemo(() => {
+    if (!highlightRegex) {
+      return 0;
+    }
+
+    const countingRegex = new RegExp(highlightRegex.source, highlightRegex.flags);
+    return [...markdown.matchAll(countingRegex)].length;
+  }, [highlightRegex, markdown]);
+  const resolvedMatchIndex = matchCount > 0 ? Math.min(Math.max(activeMatchIndex, 0), matchCount - 1) : -1;
 
   useEffect(() => {
     const activePanel = activeTab === "markdown" ? markdownRef.current : previewRef.current;
@@ -139,13 +174,32 @@ export function SnapshotContentTabs({
     }
 
     clearHighlights(activePanel);
+    matchesRef.current = [];
 
     if (!highlightRegex) {
       return;
     }
 
     applyHighlights(activePanel, highlightRegex);
+    matchesRef.current = Array.from(activePanel.querySelectorAll<HTMLElement>("mark.mention-highlight"));
   }, [activeTab, highlightRegex, markdown]);
+
+  useEffect(() => {
+    const matches = matchesRef.current;
+
+    for (const [index, mark] of matches.entries()) {
+      mark.classList.toggle("mention-highlight-current", index === resolvedMatchIndex);
+    }
+
+    if (resolvedMatchIndex < 0 || resolvedMatchIndex >= matches.length) {
+      return;
+    }
+
+    const target = findNavigationTarget(matches[resolvedMatchIndex]);
+    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }, [activeTab, highlightKey, markdown, resolvedMatchIndex]);
+
+  const matchDisplayIndex = resolvedMatchIndex >= 0 ? resolvedMatchIndex + 1 : 0;
 
   return (
     <div className="snapshot-tabs">
@@ -175,9 +229,47 @@ export function SnapshotContentTabs({
       </div>
 
       {highlightedTechId ? (
-        <p className="muted mention-highlight-status">
-          Highlighting <strong>{highlightedTechId}</strong> in this view.
-        </p>
+        <div className="mention-highlight-status-row">
+          <p className="muted mention-highlight-status">
+            Highlighting <strong>{highlightedTechId}</strong> in this view.
+            {matchCount > 0 ? (
+              <>
+                {" "}
+                Match <strong>{matchDisplayIndex}</strong> of <strong>{matchCount}</strong>.
+              </>
+            ) : (
+              " No matches found in this view."
+            )}
+          </p>
+          {matchCount > 1 ? (
+            <div className="mention-navigation" role="group" aria-label="Mention match navigation">
+              <button
+                type="button"
+                className="mention-nav-button"
+                onClick={() => {
+                  setActiveMatchIndex((current) => {
+                    const start = Math.min(Math.max(current, 0), matchCount - 1);
+                    return (start - 1 + matchCount) % matchCount;
+                  });
+                }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="mention-nav-button"
+                onClick={() => {
+                  setActiveMatchIndex((current) => {
+                    const start = Math.min(Math.max(current, 0), matchCount - 1);
+                    return (start + 1) % matchCount;
+                  });
+                }}
+              >
+                Next
+              </button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {activeTab === "markdown" ? (

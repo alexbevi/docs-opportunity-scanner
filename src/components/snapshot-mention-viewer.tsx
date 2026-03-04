@@ -74,14 +74,20 @@ export function SnapshotMentionViewer({ markdown, mentionRows, techAliases }: Sn
         </div>
         <p className="muted mention-highlight-status">
           {selectedTechId
-            ? `Highlighting ${selectedTechId} mentions. Click the count again to clear.`
-            : "Click a mention count above to highlight matches in Markdown and HTML preview."}
+            ? `Highlighting ${selectedTechId} mentions. Use Previous/Next in Snapshot Content to jump through matches. Click the count again to clear.`
+            : "Click a mention count above to jump to matching paragraphs in the HTML preview."}
         </p>
       </UiCard>
 
       <UiCard as="section">
         <h2 className="card-title">Snapshot Content</h2>
-        <SnapshotContentTabs markdown={markdown} highlightTerms={highlightTerms} highlightedTechId={selectedTechId} />
+        <SnapshotContentTabs
+          key={selectedTechId ?? "none"}
+          markdown={markdown}
+          highlightTerms={highlightTerms}
+          highlightedTechId={selectedTechId}
+          initialTab={selectedTechId ? "preview" : "markdown"}
+        />
       </UiCard>
     </>
   );
