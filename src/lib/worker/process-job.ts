@@ -6,7 +6,11 @@ import { computeSnapshotDiff } from "@/lib/analysis/diff";
 import { analyzeMentions, evaluateTermInText } from "@/lib/analysis/mentions";
 import { createEmptyRunSummary, summarizeRunFromPages } from "@/lib/analysis/metrics";
 import { DEFAULT_COMPETITOR_IDS, DEFAULT_TECHS, PRIMARY_TECH_ID } from "@/lib/constants";
-import { discoverDocsUrls } from "@/lib/crawler/discovery";
+import {
+  discoverDocsUrls,
+  type DiscoveryProgress,
+  type DiscoveryProgressStage
+} from "@/lib/crawler/discovery";
 import { fetchPageWithRetries } from "@/lib/crawler/fetcher";
 import { htmlToMarkdown, normalizeLanguage } from "@/lib/crawler/markdown";
 import {
@@ -31,6 +35,7 @@ interface ScanJobProgress {
   jobId: string;
   runId: string;
   siteId: string;
+  phase: "discovery" | "processing";
   pagesDiscovered: number;
   pagesFetched: number;
   pagesProcessed: number;
@@ -38,6 +43,13 @@ interface ScanJobProgress {
   pagesChanged: number;
   pagesErrored: number;
   currentUrl?: string;
+  discoveryStage?: DiscoveryProgressStage;
+  discoveryVisitedSitemaps?: number;
+  discoveryQueuedSitemaps?: number;
+  discoveryVisitedPages?: number;
+  discoveryQueuedPages?: number;
+  discoverySitemapCount?: number;
+  discoveryCrawlCount?: number;
 }
 
 interface ProcessScanJobOptions {
@@ -166,6 +178,8 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
 
   const runInsert = await runs.insertOne(newRun);
   const runId = runInsert.insertedId;
+  const jobId = job._id.toHexString();
+  const siteId = (site._id as ObjectId).toHexString();
 
   try {
     const ensureNotCancelled = async () => {
@@ -185,6 +199,16 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
     };
 
     await ensureNotCancelled();
+    let lastDiscoveryCancellationCheckAt = Date.now();
+
+    const ensureNotCancelledDuringDiscovery = async () => {
+      const nowMs = Date.now();
+      if (nowMs - lastDiscoveryCancellationCheckAt < 1000) {
+        return;
+      }
+      await ensureNotCancelled();
+      lastDiscoveryCancellationCheckAt = nowMs;
+    };
 
     const siteRuleset =
       (await rulesets.findOne({ scope: "site", siteId: site._id as ObjectId, isActive: true })) ??
@@ -203,11 +227,67 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
       })
       .filter((rule): rule is RuleExpressionConfig & { ast: ReturnType<typeof parseRuleExpression> } => rule !== null);
 
+    let lastPersistedDiscoveryCount = -1;
+    let lastPersistedDiscoveryAt = 0;
+    let latestDiscoveredCount = 0;
+
+    const emitDiscoveryProgress = async (discoveryProgress: DiscoveryProgress) => {
+      latestDiscoveredCount = Math.max(latestDiscoveredCount, discoveryProgress.discoveredCount);
+      const nowMs = Date.now();
+      const shouldPersistDiscovery =
+        latestDiscoveredCount !== lastPersistedDiscoveryCount &&
+        (discoveryProgress.stage === "complete" || nowMs - lastPersistedDiscoveryAt >= 1000);
+
+      if (shouldPersistDiscovery) {
+        await runs.updateOne(
+          { _id: runId },
+          {
+            $set: {
+              pagesDiscovered: latestDiscoveredCount
+            }
+          }
+        );
+        lastPersistedDiscoveryCount = latestDiscoveredCount;
+        lastPersistedDiscoveryAt = nowMs;
+      }
+
+      if (options.onProgress) {
+        try {
+          await options.onProgress({
+            jobId,
+            runId: runId.toHexString(),
+            siteId,
+            phase: "discovery",
+            pagesDiscovered: latestDiscoveredCount,
+            pagesFetched: 0,
+            pagesProcessed: 0,
+            pagesRelevant: 0,
+            pagesChanged: 0,
+            pagesErrored: 0,
+            currentUrl: discoveryProgress.currentUrl,
+            discoveryStage: discoveryProgress.stage,
+            discoveryVisitedSitemaps: discoveryProgress.visitedSitemaps,
+            discoveryQueuedSitemaps: discoveryProgress.queuedSitemaps,
+            discoveryVisitedPages: discoveryProgress.visitedPages,
+            discoveryQueuedPages: discoveryProgress.queuedPages,
+            discoverySitemapCount: discoveryProgress.sitemapCount,
+            discoveryCrawlCount: discoveryProgress.crawlCount
+          });
+        } catch {
+          // Progress callbacks should never fail the scan job.
+        }
+      }
+    };
+
     const discovery = await discoverDocsUrls({
       baseUrl: site.baseUrl,
       maxPages: site.maxPages,
       maxRunMinutes: site.maxRunMinutes,
-      robotsPolicy: site.robotsPolicy
+      robotsPolicy: site.robotsPolicy,
+      onProgress: async (progress) => {
+        await emitDiscoveryProgress(progress);
+        await ensureNotCancelledDuringDiscovery();
+      }
     });
 
     const pageMetricsInput: Array<{
@@ -244,9 +324,10 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
       if (options.onProgress) {
         try {
           await options.onProgress({
-            jobId: job._id!.toHexString(),
+            jobId,
             runId: runId.toHexString(),
-            siteId: (site._id as ObjectId).toHexString(),
+            siteId,
+            phase: "processing",
             pagesDiscovered: discovery.urls.length,
             pagesFetched,
             pagesProcessed,

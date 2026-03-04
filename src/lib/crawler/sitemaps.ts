@@ -12,6 +12,17 @@ type SitemapDiscoveryResult = {
   crawledSitemaps: string[];
 };
 
+export interface SitemapDiscoveryProgress {
+  sitemapUrl: string;
+  visitedSitemaps: number;
+  queuedSitemaps: number;
+  discoveredUrls: number;
+}
+
+interface SitemapDiscoveryOptions {
+  onProgress?: (progress: SitemapDiscoveryProgress) => Promise<void> | void;
+}
+
 function asArray<T>(value: T | T[] | undefined): T[] {
   if (!value) {
     return [];
@@ -60,7 +71,8 @@ async function fetchXml(url: string): Promise<string | null> {
 export async function discoverSitemapUrls(
   baseUrl: string,
   robotsSitemaps: string[],
-  maxPages: number
+  maxPages: number,
+  options: SitemapDiscoveryOptions = {}
 ): Promise<SitemapDiscoveryResult> {
   const discoveredPageUrls = new Set<string>();
   const visitedSitemaps = new Set<string>();
@@ -92,6 +104,14 @@ export async function discoverSitemapUrls(
 
     const xml = await fetchXml(sitemapUrl);
     if (!xml) {
+      if (options.onProgress) {
+        await options.onProgress({
+          sitemapUrl,
+          visitedSitemaps: visitedSitemaps.size,
+          queuedSitemaps: sitemapQueue.length,
+          discoveredUrls: discoveredPageUrls.size
+        });
+      }
       continue;
     }
 
@@ -99,6 +119,14 @@ export async function discoverSitemapUrls(
     try {
       parsed = xmlParser.parse(xml);
     } catch {
+      if (options.onProgress) {
+        await options.onProgress({
+          sitemapUrl,
+          visitedSitemaps: visitedSitemaps.size,
+          queuedSitemaps: sitemapQueue.length,
+          discoveredUrls: discoveredPageUrls.size
+        });
+      }
       continue;
     }
 
@@ -113,6 +141,15 @@ export async function discoverSitemapUrls(
         } catch {
           // Ignore malformed URLs.
         }
+      }
+
+      if (options.onProgress) {
+        await options.onProgress({
+          sitemapUrl,
+          visitedSitemaps: visitedSitemaps.size,
+          queuedSitemaps: sitemapQueue.length,
+          discoveredUrls: discoveredPageUrls.size
+        });
       }
       continue;
     }
@@ -137,6 +174,15 @@ export async function discoverSitemapUrls(
           break;
         }
       }
+    }
+
+    if (options.onProgress) {
+      await options.onProgress({
+        sitemapUrl,
+        visitedSitemaps: visitedSitemaps.size,
+        queuedSitemaps: sitemapQueue.length,
+        discoveredUrls: discoveredPageUrls.size
+      });
     }
   }
 

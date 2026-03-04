@@ -29,6 +29,9 @@ async function handleOneJob(): Promise<boolean> {
   let lastLoggedProcessed = -1;
   let lastLoggedRelevant = -1;
   let lastLoggedErrored = -1;
+  let lastDiscoveryLogAt = 0;
+  let lastDiscoveryStage = "";
+  let lastDiscoveryDiscovered = -1;
 
   console.info(`[worker] Claimed job ${jobId} for site ${siteId} (${job.trigger})`);
 
@@ -53,6 +56,49 @@ async function handleOneJob(): Promise<boolean> {
     const run = await processScanJob(job, {
       onProgress: async (progress) => {
         await writeHeartbeat(false);
+
+        if (progress.phase === "discovery") {
+          const stage = progress.discoveryStage ?? "discovery";
+          const nowMs = Date.now();
+          const shouldLogDiscovery =
+            stage === "complete" ||
+            stage !== lastDiscoveryStage ||
+            progress.pagesDiscovered - lastDiscoveryDiscovered >= 5 ||
+            nowMs - lastDiscoveryLogAt >= 2000;
+
+          if (!shouldLogDiscovery) {
+            return;
+          }
+
+          const progressUrl = progress.currentUrl ? ` · ${progress.currentUrl}` : "";
+          if (stage === "robots") {
+            console.info(`[worker] Job ${jobId} discovery[robots]: loading robots.txt`);
+          } else if (stage === "sitemap") {
+            console.info(
+              `[worker] Job ${jobId} discovery[sitemap]: ${progress.pagesDiscovered} URL(s), ` +
+                `${progress.discoveryVisitedSitemaps ?? 0} sitemap(s) scanned, ` +
+                `${progress.discoveryQueuedSitemaps ?? 0} queued${progressUrl}`
+            );
+          } else if (stage === "crawl") {
+            console.info(
+              `[worker] Job ${jobId} discovery[crawl]: ${progress.pagesDiscovered} URL(s), ` +
+                `${progress.discoveryVisitedPages ?? 0} page(s) visited, ` +
+                `${progress.discoveryQueuedPages ?? 0} queued${progressUrl}`
+            );
+          } else if (stage === "complete") {
+            console.info(
+              `[worker] Job ${jobId} discovery complete: ${progress.pagesDiscovered} URL(s) ` +
+                `(sitemap=${progress.discoverySitemapCount ?? 0}, crawl=${progress.discoveryCrawlCount ?? 0})`
+            );
+          } else {
+            console.info(`[worker] Job ${jobId} discovery: ${progress.pagesDiscovered} URL(s)${progressUrl}`);
+          }
+
+          lastDiscoveryLogAt = nowMs;
+          lastDiscoveryStage = stage;
+          lastDiscoveryDiscovered = progress.pagesDiscovered;
+          return;
+        }
 
         const progressChanged =
           progress.pagesFetched !== lastLoggedFetched ||

@@ -6,11 +6,26 @@ import { env } from "@/lib/env";
 import { isInternalUrl, normalizeUrl, resolveLinkUrl } from "@/lib/utils/url";
 import type { RobotsPolicy } from "@/types/domain";
 
+export type DiscoveryProgressStage = "robots" | "sitemap" | "crawl" | "complete";
+
+export interface DiscoveryProgress {
+  stage: DiscoveryProgressStage;
+  discoveredCount: number;
+  currentUrl?: string;
+  visitedSitemaps?: number;
+  queuedSitemaps?: number;
+  visitedPages?: number;
+  queuedPages?: number;
+  sitemapCount?: number;
+  crawlCount?: number;
+}
+
 export interface DiscoveryOptions {
   baseUrl: string;
   maxPages: number;
   maxRunMinutes: number;
   robotsPolicy: RobotsPolicy;
+  onProgress?: (progress: DiscoveryProgress) => Promise<void> | void;
 }
 
 export interface DiscoveryResult {
@@ -26,12 +41,23 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function emitDiscoveryProgress(
+  onProgress: DiscoveryOptions["onProgress"],
+  progress: DiscoveryProgress
+): Promise<void> {
+  if (!onProgress) {
+    return;
+  }
+  await onProgress(progress);
+}
+
 async function crawlFallback(
   baseUrl: string,
   maxPages: number,
   maxRunMinutes: number,
   robotsRules: RobotsRules,
-  robotsPolicy: RobotsPolicy
+  robotsPolicy: RobotsPolicy,
+  onProgress: DiscoveryOptions["onProgress"]
 ): Promise<string[]> {
   const visited = new Set<string>();
   const discovered = new Set<string>();
@@ -52,6 +78,13 @@ async function crawlFallback(
   }
 
   queue.push(seed);
+  await emitDiscoveryProgress(onProgress, {
+    stage: "crawl",
+    discoveredCount: discovered.size,
+    visitedPages: visited.size,
+    queuedPages: queue.length,
+    currentUrl: seed
+  });
 
   while (queue.length > 0 && discovered.size < maxPages) {
     if (Date.now() - startedAt > maxRunMs) {
@@ -64,12 +97,26 @@ async function crawlFallback(
     }
 
     if (!isInternalUrl(currentUrl, baseUrl)) {
+      await emitDiscoveryProgress(onProgress, {
+        stage: "crawl",
+        discoveredCount: discovered.size,
+        visitedPages: visited.size,
+        queuedPages: queue.length,
+        currentUrl
+      });
       continue;
     }
 
     visited.add(currentUrl);
 
     if (robotsPolicy === "respect" && !isAllowedByRobots(currentUrl, robotsRules)) {
+      await emitDiscoveryProgress(onProgress, {
+        stage: "crawl",
+        discoveredCount: discovered.size,
+        visitedPages: visited.size,
+        queuedPages: queue.length,
+        currentUrl
+      });
       continue;
     }
 
@@ -81,12 +128,26 @@ async function crawlFallback(
       });
 
       if (!response.ok) {
+        await emitDiscoveryProgress(onProgress, {
+          stage: "crawl",
+          discoveredCount: discovered.size,
+          visitedPages: visited.size,
+          queuedPages: queue.length,
+          currentUrl
+        });
         await sleep(crawlDelayMs);
         continue;
       }
 
       const contentType = response.headers.get("content-type") ?? "";
       if (!contentType.includes("text/html")) {
+        await emitDiscoveryProgress(onProgress, {
+          stage: "crawl",
+          discoveredCount: discovered.size,
+          visitedPages: visited.size,
+          queuedPages: queue.length,
+          currentUrl
+        });
         await sleep(crawlDelayMs);
         continue;
       }
@@ -121,8 +182,22 @@ async function crawlFallback(
         queue.push(resolved);
       });
 
+      await emitDiscoveryProgress(onProgress, {
+        stage: "crawl",
+        discoveredCount: discovered.size,
+        visitedPages: visited.size,
+        queuedPages: queue.length,
+        currentUrl
+      });
       await sleep(crawlDelayMs);
     } catch {
+      await emitDiscoveryProgress(onProgress, {
+        stage: "crawl",
+        discoveredCount: discovered.size,
+        visitedPages: visited.size,
+        queuedPages: queue.length,
+        currentUrl
+      });
       await sleep(crawlDelayMs);
     }
   }
@@ -131,6 +206,11 @@ async function crawlFallback(
 }
 
 export async function discoverDocsUrls(options: DiscoveryOptions): Promise<DiscoveryResult> {
+  await emitDiscoveryProgress(options.onProgress, {
+    stage: "robots",
+    discoveredCount: 0
+  });
+
   const robotsRules =
     options.robotsPolicy === "respect"
       ? await fetchRobotsRules(options.baseUrl)
@@ -144,7 +224,18 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
   const sitemapResult = await discoverSitemapUrls(
     options.baseUrl,
     robotsRules.sitemaps,
-    options.maxPages
+    options.maxPages,
+    {
+      onProgress: async (progress) => {
+        await emitDiscoveryProgress(options.onProgress, {
+          stage: "sitemap",
+          discoveredCount: progress.discoveredUrls,
+          currentUrl: progress.sitemapUrl,
+          visitedSitemaps: progress.visitedSitemaps,
+          queuedSitemaps: progress.queuedSitemaps
+        });
+      }
+    }
   );
 
   const scopedSitemapUrls = sitemapResult.urls.filter((url) => isInternalUrl(url, options.baseUrl));
@@ -162,13 +253,21 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
       remainingCapacity > 0 ? remainingCapacity : options.maxPages,
       options.maxRunMinutes,
       robotsRules,
-      options.robotsPolicy
+      options.robotsPolicy,
+      options.onProgress
     );
   }
 
   const merged = Array.from(new Set([...sitemapUrls, ...fallbackUrls]))
     .filter((url) => isInternalUrl(url, options.baseUrl))
     .slice(0, options.maxPages);
+
+  await emitDiscoveryProgress(options.onProgress, {
+    stage: "complete",
+    discoveredCount: merged.length,
+    sitemapCount: sitemapUrls.length,
+    crawlCount: fallbackUrls.length
+  });
 
   return {
     urls: merged,
