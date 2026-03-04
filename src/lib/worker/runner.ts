@@ -23,9 +23,11 @@ async function handleOneJob(): Promise<boolean> {
   const jobId = job._id.toHexString();
   const siteId = job.siteId.toHexString();
   const startedAt = Date.now();
-  let lastProgressLogAt = 0;
   let lastHeartbeatAt = 0;
+  let lastLoggedFetched = -1;
   let lastLoggedProcessed = -1;
+  let lastLoggedRelevant = -1;
+  let lastLoggedErrored = -1;
 
   console.info(`[worker] Claimed job ${jobId} for site ${siteId} (${job.trigger})`);
 
@@ -51,11 +53,14 @@ async function handleOneJob(): Promise<boolean> {
       onProgress: async (progress) => {
         await writeHeartbeat(false);
 
-        const now = Date.now();
+        const progressChanged =
+          progress.pagesFetched !== lastLoggedFetched ||
+          progress.pagesProcessed !== lastLoggedProcessed ||
+          progress.pagesRelevant !== lastLoggedRelevant ||
+          progress.pagesErrored !== lastLoggedErrored;
+
         const shouldLog =
-          progress.pagesProcessed >= progress.pagesDiscovered ||
-          progress.pagesProcessed !== lastLoggedProcessed &&
-            (progress.pagesProcessed % 10 === 0 || now - lastProgressLogAt >= env.WORKER_PROGRESS_LOG_INTERVAL_MS);
+          progress.pagesProcessed >= progress.pagesDiscovered || progressChanged;
 
         if (!shouldLog) {
           return;
@@ -63,12 +68,15 @@ async function handleOneJob(): Promise<boolean> {
 
         const progressUrl = progress.currentUrl ? ` · ${progress.currentUrl}` : "";
         console.info(
-          `[worker] Job ${jobId} progress: ${progress.pagesProcessed}/${progress.pagesDiscovered} processed, ` +
+          `[worker] Job ${jobId} progress: ${progress.pagesFetched}/${progress.pagesDiscovered} fetched, ` +
+            `${progress.pagesProcessed}/${progress.pagesDiscovered} processed, ` +
             `${progress.pagesRelevant} relevant, ${progress.pagesErrored} errors${progressUrl}`
         );
 
+        lastLoggedFetched = progress.pagesFetched;
         lastLoggedProcessed = progress.pagesProcessed;
-        lastProgressLogAt = now;
+        lastLoggedRelevant = progress.pagesRelevant;
+        lastLoggedErrored = progress.pagesErrored;
       }
     });
 
