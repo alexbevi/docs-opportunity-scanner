@@ -295,6 +295,39 @@ tbody tr:hover {
   font-size: 11px;
 }
 
+.mention-count-button {
+  min-width: 34px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--accent-strong);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mention-count-button:hover {
+  background: var(--accent-soft);
+}
+
+.mention-count-button.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mention-highlight-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.mention-highlight {
+  background: #ffe08a;
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
 .snapshot-tabs {
   display: grid;
   gap: 8px;

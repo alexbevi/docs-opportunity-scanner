@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SnapshotContentTabs } from "@/components/snapshot-content-tabs";
+import { SnapshotMentionViewer } from "@/components/snapshot-mention-viewer";
 import { StatusBadge } from "@/components/status-badge";
 import { UiCard } from "@/components/ui-card";
-import { DEFAULT_COMPETITOR_IDS, PRIMARY_TECH_ID } from "@/lib/constants";
+import { DEFAULT_COMPETITOR_IDS, DEFAULT_TECHS, PRIMARY_TECH_ID } from "@/lib/constants";
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 import { parseObjectId } from "@/lib/api/validation";
 import { getPageSnapshotsCollection } from "@/lib/db/collections";
@@ -49,6 +49,11 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
     .toArray();
 
   const snapshotMarkdown = snapshot.markdown.slice(0, 20000);
+  const mentionRows = toMentionRows(snapshot.mentionCounts).map((row) => ({
+    ...row,
+    delta: snapshot.diff.mentionDelta[row.techId] ?? 0
+  }));
+  const techAliases = Object.fromEntries(DEFAULT_TECHS.map((tech) => [tech.id, tech.aliases]));
 
   return (
     <div className="grid" style={{ gap: 12 }}>
@@ -89,29 +94,7 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
         </div>
       </UiCard>
 
-      <UiCard as="section">
-        <h2 className="card-title">Mention Counts</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Technology</th>
-                <th>Count</th>
-                <th>Delta vs Previous</th>
-              </tr>
-            </thead>
-            <tbody>
-              {toMentionRows(snapshot.mentionCounts).map((row) => (
-                <tr key={row.techId}>
-                  <td>{row.techId}</td>
-                  <td>{row.count}</td>
-                  <td>{snapshot.diff.mentionDelta[row.techId] ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </UiCard>
+      <SnapshotMentionViewer markdown={snapshotMarkdown} mentionRows={mentionRows} techAliases={techAliases} />
 
       <UiCard as="section">
         <h2 className="card-title">Relevant Excerpts</h2>
@@ -152,10 +135,6 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
         </div>
       </UiCard>
 
-      <UiCard as="section">
-        <h2 className="card-title">Snapshot Content</h2>
-        <SnapshotContentTabs markdown={snapshotMarkdown} />
-      </UiCard>
     </div>
   );
 }

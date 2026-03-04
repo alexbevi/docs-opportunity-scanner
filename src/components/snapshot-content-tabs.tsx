@@ -1,17 +1,151 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 interface SnapshotContentTabsProps {
   markdown: string;
+  highlightTerms?: string[];
+  highlightedTechId?: string | null;
 }
 
 type SnapshotTab = "markdown" | "preview";
 
-export function SnapshotContentTabs({ markdown }: SnapshotContentTabsProps) {
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildHighlightRegex(terms: string[]): RegExp | null {
+  const normalized = Array.from(
+    new Set(
+      terms
+        .map((term) => term.trim().toLowerCase())
+        .filter((term) => term.length > 0)
+    )
+  );
+
+  if (normalized.length === 0) {
+    return null;
+  }
+
+  const parts = normalized
+    .sort((a, b) => b.length - a.length)
+    .map((term) => escapeRegex(term).replace(/\s+/g, "\\s+"));
+
+  return new RegExp(`\\b(?:${parts.join("|")})\\b`, "gi");
+}
+
+function clearHighlights(container: HTMLElement): void {
+  const highlighted = container.querySelectorAll("mark.mention-highlight");
+  for (const node of highlighted) {
+    const textNode = document.createTextNode(node.textContent ?? "");
+    node.replaceWith(textNode);
+  }
+  container.normalize();
+}
+
+function collectTextNodes(container: HTMLElement): Text[] {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => {
+      const parent = node.parentElement;
+      if (!parent) {
+        return NodeFilter.FILTER_REJECT;
+      }
+
+      if (parent.closest("mark.mention-highlight")) {
+        return NodeFilter.FILTER_REJECT;
+      }
+
+      if (["SCRIPT", "STYLE", "NOSCRIPT"].includes(parent.tagName)) {
+        return NodeFilter.FILTER_REJECT;
+      }
+
+      const value = node.nodeValue ?? "";
+      if (value.trim().length === 0) {
+        return NodeFilter.FILTER_SKIP;
+      }
+
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+
+  const nodes: Text[] = [];
+  let current = walker.nextNode();
+  while (current) {
+    nodes.push(current as Text);
+    current = walker.nextNode();
+  }
+
+  return nodes;
+}
+
+function applyHighlights(container: HTMLElement, regex: RegExp): void {
+  const textNodes = collectTextNodes(container);
+
+  for (const textNode of textNodes) {
+    const value = textNode.nodeValue ?? "";
+    regex.lastIndex = 0;
+
+    const matches = [...value.matchAll(regex)];
+    if (matches.length === 0) {
+      continue;
+    }
+
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+
+    for (const match of matches) {
+      const index = match.index ?? -1;
+      if (index < 0) {
+        continue;
+      }
+
+      if (index > cursor) {
+        fragment.appendChild(document.createTextNode(value.slice(cursor, index)));
+      }
+
+      const mark = document.createElement("mark");
+      mark.className = "mention-highlight";
+      mark.textContent = match[0];
+      fragment.appendChild(mark);
+
+      cursor = index + match[0].length;
+    }
+
+    if (cursor < value.length) {
+      fragment.appendChild(document.createTextNode(value.slice(cursor)));
+    }
+
+    textNode.replaceWith(fragment);
+  }
+}
+
+export function SnapshotContentTabs({
+  markdown,
+  highlightTerms = [],
+  highlightedTechId = null
+}: SnapshotContentTabsProps) {
   const [activeTab, setActiveTab] = useState<SnapshotTab>("markdown");
+  const markdownRef = useRef<HTMLDivElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+
+  const highlightRegex = useMemo(() => buildHighlightRegex(highlightTerms), [highlightTerms]);
+
+  useEffect(() => {
+    const activePanel = activeTab === "markdown" ? markdownRef.current : previewRef.current;
+    if (!activePanel) {
+      return;
+    }
+
+    clearHighlights(activePanel);
+
+    if (!highlightRegex) {
+      return;
+    }
+
+    applyHighlights(activePanel, highlightRegex);
+  }, [activeTab, highlightRegex, markdown]);
 
   return (
     <div className="snapshot-tabs">
@@ -40,12 +174,19 @@ export function SnapshotContentTabs({ markdown }: SnapshotContentTabsProps) {
         </button>
       </div>
 
+      {highlightedTechId ? (
+        <p className="muted mention-highlight-status">
+          Highlighting <strong>{highlightedTechId}</strong> in this view.
+        </p>
+      ) : null}
+
       {activeTab === "markdown" ? (
         <div
           role="tabpanel"
           id="snapshot-panel-markdown"
           aria-labelledby="snapshot-tab-markdown"
           className="snapshot-tab-panel"
+          ref={markdownRef}
         >
           <pre>{markdown}</pre>
         </div>
@@ -55,6 +196,7 @@ export function SnapshotContentTabs({ markdown }: SnapshotContentTabsProps) {
           id="snapshot-panel-preview"
           aria-labelledby="snapshot-tab-preview"
           className="snapshot-tab-panel markdown-preview"
+          ref={previewRef}
         >
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
         </div>
