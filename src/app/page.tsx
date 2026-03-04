@@ -1,7 +1,9 @@
+import { DeleteSiteButton } from "@/components/delete-site-button";
 import Link from "next/link";
 
 import { PurgeSiteButton } from "@/components/purge-site-button";
 import { SiteCreateForm } from "@/components/site-create-form";
+import { SiteNameInlineEditor } from "@/components/site-name-inline-editor";
 import { RunSiteButton } from "@/components/run-site-button";
 import { SiteRunProgressInline } from "@/components/site-run-progress-inline";
 import { UiCard } from "@/components/ui-card";
@@ -112,7 +114,11 @@ export default async function HomePage() {
               {rows.map(({ site, latestRun, openAlertCount }) => (
                 <tr key={site._id?.toHexString()}>
                   <td>
-                    <Link href={`/sites/${site._id?.toHexString()}`}>{site.name}</Link>
+                    {site._id ? (
+                      <SiteNameInlineEditor siteId={site._id.toHexString()} name={site.name} />
+                    ) : (
+                      <Link href={`/sites/${site._id?.toHexString()}`}>{site.name}</Link>
+                    )}
                   </td>
                   <td>
                     <a href={site.baseUrl} target="_blank" rel="noreferrer">
@@ -133,6 +139,7 @@ export default async function HomePage() {
                   <td style={{ display: "flex", gap: 6 }}>
                     {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
                     {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
+                    {site._id ? <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} /> : null}
                   </td>
                 </tr>
               ))}

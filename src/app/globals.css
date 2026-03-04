@@ -295,6 +295,46 @@ tbody tr:hover {
   font-size: 11px;
 }
 
+.site-name-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inline-text-button {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  padding: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.inline-text-button:hover {
+  text-decoration: underline;
+}
+
+.site-name-editor {
+  display: grid;
+  gap: 6px;
+  min-width: 210px;
+}
+
+.site-name-editor input {
+  min-width: 180px;
+}
+
+.site-name-editor-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.site-name-editor-error {
+  color: var(--danger);
+  font-size: 11px;
+}
+
 .mention-count-button {
   min-width: 34px;
   border: 1px solid var(--border);

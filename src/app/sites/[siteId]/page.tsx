@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AckAlertButton } from "@/components/ack-alert-button";
+import { DeleteSiteButton } from "@/components/delete-site-button";
 import { LiveRunProgress } from "@/components/live-run-progress";
 import { PurgeSiteButton } from "@/components/purge-site-button";
 import {
@@ -215,6 +216,9 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
           <div style={{ display: "flex", gap: 6 }}>
             {site._id ? <RunSiteButton siteId={site._id.toHexString()} /> : null}
             {site._id ? <PurgeSiteButton siteId={site._id.toHexString()} /> : null}
+            {site._id ? (
+              <DeleteSiteButton siteId={site._id.toHexString()} siteName={site.name} redirectToHome />
+            ) : null}
           </div>
         </div>
 
