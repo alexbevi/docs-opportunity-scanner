@@ -400,14 +400,6 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-.mention-highlight-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .mention-highlight {
   background: #ffe08a;
   color: inherit;
@@ -420,24 +412,106 @@ tbody tr:hover {
   box-shadow: 0 0 0 1px rgba(114, 68, 0, 0.35);
 }
 
-.mention-navigation {
-  display: inline-flex;
-  align-items: center;
+.mention-floating-nav {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 50;
+  width: min(260px, calc(100vw - 28px));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 12px 24px rgba(11, 47, 33, 0.15);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.mention-floating-nav-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mention-floating-nav-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.mention-floating-nav-count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.mention-floating-pips {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.mention-floating-pip {
+  height: 6px;
+  border-radius: 999px;
+  background: #d7e9df;
+}
+
+.mention-floating-pip.active {
+  background: var(--accent);
+}
+
+.mention-floating-nav-actions {
+  display: flex;
   gap: 6px;
 }
 
-.mention-nav-button {
+.mention-floating-nav-button,
+.mention-floating-close,
+.mention-floating-reopen {
   border: 1px solid var(--border);
   background: #fff;
   color: var(--accent-strong);
   border-radius: 999px;
-  padding: 2px 10px;
+  padding: 4px 10px;
   font-size: 12px;
   font-weight: 600;
 }
 
-.mention-nav-button:hover {
+.mention-floating-nav-button {
+  flex: 1 1 0;
+}
+
+.mention-floating-close {
+  flex: 0 0 auto;
+  padding-inline: 8px;
+}
+
+.mention-floating-nav-button:hover,
+.mention-floating-close:hover,
+.mention-floating-reopen:hover {
   background: var(--accent-soft);
+}
+
+.mention-floating-reopen {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 50;
+}
+
+.mention-floating-nav-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .mention-floating-nav,
+  .mention-floating-reopen {
+    top: 8px;
+    left: 8px;
+  }
 }
 
 .snapshot-tabs {

@@ -74,7 +74,7 @@ export function SnapshotMentionViewer({ markdown, mentionRows, techAliases }: Sn
         </div>
         <p className="muted mention-highlight-status">
           {selectedTechId
-            ? `Highlighting ${selectedTechId} mentions. Use Previous/Next in Snapshot Content to jump through matches. Click the count again to clear.`
+            ? `Highlighting ${selectedTechId} mentions. Use the floating navigator on the left to move through matches. Click the count again to clear.`
             : "Click a mention count above to jump to matching paragraphs in the HTML preview."}
         </p>
       </UiCard>

@@ -151,6 +151,7 @@ export function SnapshotContentTabs({
 }: SnapshotContentTabsProps) {
   const [activeTab, setActiveTab] = useState<SnapshotTab>(initialTab);
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
+  const [isNavigatorDismissed, setIsNavigatorDismissed] = useState(false);
   const markdownRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const matchesRef = useRef<HTMLElement[]>([]);
@@ -165,7 +166,17 @@ export function SnapshotContentTabs({
     const countingRegex = new RegExp(highlightRegex.source, highlightRegex.flags);
     return [...markdown.matchAll(countingRegex)].length;
   }, [highlightRegex, markdown]);
-  const resolvedMatchIndex = matchCount > 0 ? Math.min(Math.max(activeMatchIndex, 0), matchCount - 1) : -1;
+
+  const normalizedMatchIndex =
+    matchCount > 0 ? ((activeMatchIndex % matchCount) + matchCount) % matchCount : -1;
+  const matchDisplayIndex = normalizedMatchIndex >= 0 ? normalizedMatchIndex + 1 : 0;
+  const pipCount = matchCount > 0 ? Math.min(matchCount, 12) : 0;
+  const activePipIndex =
+    pipCount > 0 && normalizedMatchIndex >= 0 && matchCount > 1
+      ? Math.round((normalizedMatchIndex / (matchCount - 1)) * (pipCount - 1))
+      : 0;
+
+  const showNavigator = Boolean(highlightedTechId) && matchCount > 0 && !isNavigatorDismissed;
 
   useEffect(() => {
     const activePanel = activeTab === "markdown" ? markdownRef.current : previewRef.current;
@@ -185,24 +196,105 @@ export function SnapshotContentTabs({
   }, [activeTab, highlightRegex, markdown]);
 
   useEffect(() => {
-    const matches = matchesRef.current;
+    const activePanel = activeTab === "markdown" ? markdownRef.current : previewRef.current;
+    const matches = activePanel ? Array.from(activePanel.querySelectorAll<HTMLElement>("mark.mention-highlight")) : [];
+    matchesRef.current = matches;
 
-    for (const [index, mark] of matches.entries()) {
-      mark.classList.toggle("mention-highlight-current", index === resolvedMatchIndex);
-    }
-
-    if (resolvedMatchIndex < 0 || resolvedMatchIndex >= matches.length) {
+    if (matches.length === 0) {
       return;
     }
 
-    const target = findNavigationTarget(matches[resolvedMatchIndex]);
-    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-  }, [activeTab, highlightKey, markdown, resolvedMatchIndex]);
+    const resolvedIndex = ((activeMatchIndex % matches.length) + matches.length) % matches.length;
 
-  const matchDisplayIndex = resolvedMatchIndex >= 0 ? resolvedMatchIndex + 1 : 0;
+    for (const [index, mark] of matches.entries()) {
+      mark.classList.toggle("mention-highlight-current", index === resolvedIndex);
+    }
+
+    const target = findNavigationTarget(matches[resolvedIndex]);
+    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }, [activeMatchIndex, activeTab, highlightKey, markdown]);
+
+  function navigateBy(step: 1 | -1): void {
+    const activePanel = activeTab === "markdown" ? markdownRef.current : previewRef.current;
+    const matches = activePanel ? Array.from(activePanel.querySelectorAll<HTMLElement>("mark.mention-highlight")) : [];
+
+    if (matches.length > 0) {
+      matchesRef.current = matches;
+      const total = matches.length;
+      setActiveMatchIndex((current) => {
+        const start = ((current % total) + total) % total;
+        return (start + step + total) % total;
+      });
+      return;
+    }
+
+    if (matchCount > 1) {
+      setActiveMatchIndex((current) => {
+        const start = ((current % matchCount) + matchCount) % matchCount;
+        return (start + step + matchCount) % matchCount;
+      });
+    }
+  }
 
   return (
     <div className="snapshot-tabs">
+      {highlightedTechId && isNavigatorDismissed ? (
+        <button
+          type="button"
+          className="mention-floating-reopen"
+          onClick={() => setIsNavigatorDismissed(false)}
+        >
+          Show mention navigator
+        </button>
+      ) : null}
+
+      {showNavigator ? (
+        <aside className="mention-floating-nav" role="region" aria-label="Mention navigation">
+          <div className="mention-floating-nav-header">
+            <p className="mention-floating-nav-title">
+              Navigating <strong>{highlightedTechId}</strong>
+            </p>
+            <button
+              type="button"
+              className="mention-floating-close"
+              aria-label="Close mention navigator"
+              onClick={() => setIsNavigatorDismissed(true)}
+            >
+              Close
+            </button>
+          </div>
+          <p className="mention-floating-nav-count">
+            Match <strong>{matchDisplayIndex}</strong> of <strong>{matchCount}</strong>
+          </p>
+          <div className="mention-floating-pips" aria-hidden="true">
+            {Array.from({ length: pipCount }).map((_, index) => (
+              <span
+                key={index}
+                className={`mention-floating-pip${index === activePipIndex ? " active" : ""}`}
+              />
+            ))}
+          </div>
+          <div className="mention-floating-nav-actions" role="group" aria-label="Mention match navigation">
+            <button
+              type="button"
+              className="mention-floating-nav-button"
+              onClick={() => navigateBy(-1)}
+              disabled={matchCount < 2}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="mention-floating-nav-button"
+              onClick={() => navigateBy(1)}
+              disabled={matchCount < 2}
+            >
+              Next
+            </button>
+          </div>
+        </aside>
+      ) : null}
+
       <div className="snapshot-tab-list" role="tablist" aria-label="Snapshot content">
         <button
           type="button"
@@ -229,47 +321,10 @@ export function SnapshotContentTabs({
       </div>
 
       {highlightedTechId ? (
-        <div className="mention-highlight-status-row">
-          <p className="muted mention-highlight-status">
-            Highlighting <strong>{highlightedTechId}</strong> in this view.
-            {matchCount > 0 ? (
-              <>
-                {" "}
-                Match <strong>{matchDisplayIndex}</strong> of <strong>{matchCount}</strong>.
-              </>
-            ) : (
-              " No matches found in this view."
-            )}
-          </p>
-          {matchCount > 1 ? (
-            <div className="mention-navigation" role="group" aria-label="Mention match navigation">
-              <button
-                type="button"
-                className="mention-nav-button"
-                onClick={() => {
-                  setActiveMatchIndex((current) => {
-                    const start = Math.min(Math.max(current, 0), matchCount - 1);
-                    return (start - 1 + matchCount) % matchCount;
-                  });
-                }}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="mention-nav-button"
-                onClick={() => {
-                  setActiveMatchIndex((current) => {
-                    const start = Math.min(Math.max(current, 0), matchCount - 1);
-                    return (start + 1) % matchCount;
-                  });
-                }}
-              >
-                Next
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <p className="muted mention-highlight-status">
+          Highlighting <strong>{highlightedTechId}</strong> in this view.
+          {matchCount > 0 ? " Use the floating navigator on the left to move between matches." : " No matches found in this view."}
+        </p>
       ) : null}
 
       {activeTab === "markdown" ? (
