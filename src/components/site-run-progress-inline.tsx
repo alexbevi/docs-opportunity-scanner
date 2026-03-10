@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Size as ProgressSize, Variant as ProgressVariant } from "@leafygreen-ui/progress-bar";
 
 import { LgProgressBar } from "@/components/leafygreen-compat";
 import { StatusBadge } from "@/components/status-badge";
+import { useSiteRunState } from "@/components/use-site-run-state";
+import type { ActiveJobStatus } from "@/lib/site-run-polling";
 
 interface InlineRunData {
   status: "running" | "succeeded" | "failed" | "cancelled";
@@ -17,13 +19,6 @@ interface InlineRunData {
   };
 }
 
-type ActiveJobStatus = "pending" | "running";
-
-interface RunsResponse {
-  items?: InlineRunData[];
-  activeJobStatus?: ActiveJobStatus | null;
-}
-
 function pct(processed: number, total: number): number {
   if (total <= 0) {
     return 0;
@@ -34,42 +29,20 @@ function pct(processed: number, total: number): number {
 export function SiteRunProgressInline({
   siteId,
   initialRun,
+  initialHasActiveJob = false,
   initialActiveJobStatus = null
 }: {
   siteId: string;
   initialRun?: InlineRunData | null;
+  initialHasActiveJob?: boolean;
   initialActiveJobStatus?: ActiveJobStatus | null;
 }) {
-  const [run, setRun] = useState<InlineRunData | null>(initialRun ?? null);
-  const [activeJobStatus, setActiveJobStatus] = useState<ActiveJobStatus | null>(initialActiveJobStatus);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const poll = async () => {
-      const response = await fetch(`/api/sites/${siteId}/runs?limit=1`, { cache: "no-store" });
-      if (!response.ok) {
-        return;
-      }
-      const body = (await response.json()) as RunsResponse;
-      if (mounted) {
-        setRun(body.items?.[0] ?? null);
-        setActiveJobStatus(
-          body.activeJobStatus === "pending" || body.activeJobStatus === "running" ? body.activeJobStatus : null
-        );
-      }
-    };
-
-    void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, 2500);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [siteId]);
+  const { run, activeJobStatus } = useSiteRunState<InlineRunData>({
+    siteId,
+    initialRun,
+    initialHasActiveJob,
+    initialActiveJobStatus
+  });
 
   const progressPct = useMemo(() => {
     if (!run) {

@@ -253,7 +253,11 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
   const statsSection = (
     <div className="grid" style={{ gap: 12 }}>
       {site._id ? (
-        <LiveRunProgress siteId={site._id.toHexString()} initialRun={toLiveRunProgressPayload(latestRun)} />
+        <LiveRunProgress
+          siteId={site._id.toHexString()}
+          initialRun={toLiveRunProgressPayload(latestRun)}
+          initialHasActiveJob={hasActiveJob}
+        />
       ) : null}
 
       <section className="grid grid-2">
@@ -444,7 +448,11 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
             </span>
           </div>
           {site._id ? (
-            <SiteLiveRunKeyMetrics siteId={site._id.toHexString()} initialRun={toRunCountsPayload(latestRun)} />
+            <SiteLiveRunKeyMetrics
+              siteId={site._id.toHexString()}
+              initialRun={toRunCountsPayload(latestRun)}
+              initialHasActiveJob={hasActiveJob}
+            />
           ) : (
             <>
               <div className="metric-box">

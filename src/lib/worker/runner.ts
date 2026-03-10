@@ -74,9 +74,7 @@ async function handleClaimedJob(job: NonNullable<Awaited<ReturnType<typeof claim
           }
 
           const progressUrl = progress.currentUrl ? ` · ${progress.currentUrl}` : "";
-          if (stage === "robots") {
-            console.info(`[worker] Job ${jobId} discovery[robots]: loading robots.txt`);
-          } else if (stage === "sitemap") {
+          if (stage === "sitemap") {
             console.info(
               `[worker] Job ${jobId} discovery[sitemap]: ${progress.pagesDiscovered} URL(s), ` +
                 `${progress.discoveryVisitedSitemaps ?? 0} sitemap(s) scanned, ` +

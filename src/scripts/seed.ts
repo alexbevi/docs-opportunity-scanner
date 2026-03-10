@@ -19,7 +19,6 @@ async function main(): Promise<void> {
       baseUrl: sampleUrl,
       normalizedRoot: normalizeSiteRoot(sampleUrl),
       status: "active",
-      robotsPolicy: "respect",
       scheduleCron: null,
       maxPages: DEFAULT_MAX_PAGES,
       maxRunMinutes: DEFAULT_MAX_RUN_MINUTES,

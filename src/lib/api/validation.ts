@@ -4,7 +4,6 @@ import { z } from "zod";
 export const createSiteSchema = z.object({
   name: z.string().trim().min(1),
   baseUrl: z.string().url(),
-  robotsPolicy: z.enum(["respect", "ignore"]).default("respect"),
   scheduleCron: z.string().trim().optional().nullable(),
   maxPages: z.number().int().positive().max(10000).optional(),
   maxRunMinutes: z.number().int().positive().max(720).optional(),

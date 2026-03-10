@@ -85,7 +85,6 @@ export async function POST(request: NextRequest) {
       baseUrl,
       normalizedRoot,
       status: "active" as const,
-      robotsPolicy: input.robotsPolicy,
       scheduleCron: input.scheduleCron ?? null,
       maxPages: input.maxPages ?? DEFAULT_MAX_PAGES,
       maxRunMinutes: input.maxRunMinutes ?? DEFAULT_MAX_RUN_MINUTES,

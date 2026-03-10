@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Variant as BannerVariant } from "@leafygreen-ui/banner";
 import { Variant as ProgressVariant } from "@leafygreen-ui/progress-bar";
 
 import { LgBanner, LgCard, LgH2, LgProgressBar } from "@/components/leafygreen-compat";
 import { StatusBadge } from "@/components/status-badge";
+import { useSiteRunState } from "@/components/use-site-run-state";
 
 interface RunSummary {
   totalPages: number;
@@ -49,49 +50,18 @@ function formatUtcTimestamp(value: string | Date | null | undefined): string {
 
 export function LiveRunProgress({
   siteId,
-  initialRun
+  initialRun,
+  initialHasActiveJob = false
 }: {
   siteId: string;
   initialRun?: RunProgressData | null;
+  initialHasActiveJob?: boolean;
 }) {
-  const [run, setRun] = useState<RunProgressData | null>(initialRun ?? null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const poll = async () => {
-      try {
-        const response = await fetch(`/api/sites/${siteId}/runs?limit=1`, { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error("Failed to load run progress");
-        }
-
-        const body = (await response.json()) as { items?: RunProgressData[] };
-        const latest = body.items?.[0] ?? null;
-        if (!mounted) {
-          return;
-        }
-
-        setRun(latest);
-        setError(null);
-      } catch (pollError) {
-        if (mounted) {
-          setError(pollError instanceof Error ? pollError.message : "Failed to load progress");
-        }
-      }
-    };
-
-    void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, 2500);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [siteId]);
+  const { run, error } = useSiteRunState<RunProgressData>({
+    siteId,
+    initialRun,
+    initialHasActiveJob
+  });
 
   const progressPct = useMemo(() => {
     if (!run) {

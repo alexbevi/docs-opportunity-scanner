@@ -1,6 +1,5 @@
 import { ObjectId } from "mongodb";
 
-export type RobotsPolicy = "respect" | "ignore";
 export type SiteStatus = "active" | "paused";
 export type JobTrigger = "manual" | "scheduled";
 export type JobStatus = "pending" | "running" | "succeeded" | "failed" | "cancelled";
@@ -19,7 +18,6 @@ export interface Site {
   normalizedRoot: string;
   normalizedHost?: string;
   status: SiteStatus;
-  robotsPolicy: RobotsPolicy;
   scheduleCron?: string | null;
   maxPages: number;
   maxRunMinutes: number;

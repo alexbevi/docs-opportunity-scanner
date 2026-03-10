@@ -146,13 +146,18 @@ export default async function HomePage() {
                       <SiteRunProgressInline
                         siteId={site._id.toHexString()}
                         initialRun={toInlineRunPayload(latestRun)}
+                        initialHasActiveJob={hasActiveJob}
                         initialActiveJobStatus={activeJobStatus}
                       />
                     ) : null}
                   </td>
                   <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
                   {site._id ? (
-                    <SiteRunSummaryCells siteId={site._id.toHexString()} initialRun={toInlineRunPayload(latestRun)} />
+                    <SiteRunSummaryCells
+                      siteId={site._id.toHexString()}
+                      initialRun={toInlineRunPayload(latestRun)}
+                      initialHasActiveJob={hasActiveJob}
+                    />
                   ) : (
                     <>
                       <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>

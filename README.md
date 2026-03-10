@@ -14,7 +14,7 @@ Dashboard application to crawl documentation websites, store markdown snapshots 
 - Add and manage documentation sites
 - On-demand scan job enqueueing
 - Scheduled scans via cron per site
-- Sitemap-first discovery with robots-aware crawl fallback
+- Sitemap-first discovery with crawl fallback
 - HTML to markdown conversion (local, optional Cloudflare fallback)
 - Mention analysis for MongoDB and default competitor DB technologies
 - Relevance-first persistence: only pages matching tracked terms/rules are stored as snapshots

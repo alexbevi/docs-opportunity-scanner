@@ -38,7 +38,6 @@ export async function PATCH(request: NextRequest, context: Params) {
     };
 
     if (input.name !== undefined) updates.name = input.name;
-    if (input.robotsPolicy !== undefined) updates.robotsPolicy = input.robotsPolicy;
     if (input.scheduleCron !== undefined) updates.scheduleCron = input.scheduleCron;
     if (input.maxPages !== undefined) updates.maxPages = input.maxPages;
     if (input.maxRunMinutes !== undefined) updates.maxRunMinutes = input.maxRunMinutes;

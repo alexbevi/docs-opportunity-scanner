@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+
+import { useSiteRunState } from "@/components/use-site-run-state";
 
 interface SummaryMetrics {
   totalPages: number;
@@ -12,10 +14,6 @@ interface RunSummaryData {
   pagesDiscovered: number;
   pagesRelevant: number;
   summaryMetrics?: SummaryMetrics;
-}
-
-interface RunsResponse {
-  items?: RunSummaryData[];
 }
 
 function toCounts(run: RunSummaryData | null): {
@@ -32,38 +30,18 @@ function toCounts(run: RunSummaryData | null): {
 
 export function SiteLiveRunKeyMetrics({
   siteId,
-  initialRun
+  initialRun,
+  initialHasActiveJob = false
 }: {
   siteId: string;
   initialRun?: RunSummaryData | null;
+  initialHasActiveJob?: boolean;
 }) {
-  const [run, setRun] = useState<RunSummaryData | null>(initialRun ?? null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const poll = async () => {
-      const response = await fetch(`/api/sites/${siteId}/runs?limit=1`, { cache: "no-store" });
-      if (!response.ok) {
-        return;
-      }
-
-      const body = (await response.json()) as RunsResponse;
-      if (mounted) {
-        setRun(body.items?.[0] ?? null);
-      }
-    };
-
-    void poll();
-    const timer = window.setInterval(() => {
-      void poll();
-    }, 2500);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [siteId]);
+  const { run } = useSiteRunState<RunSummaryData>({
+    siteId,
+    initialRun,
+    initialHasActiveJob
+  });
 
   const counts = useMemo(() => toCounts(run), [run]);
 

@@ -1,12 +1,10 @@
 import { load } from "cheerio";
 
-import { fetchRobotsRules, isAllowedByRobots, type RobotsRules } from "@/lib/crawler/robots";
 import { discoverSitemapUrls } from "@/lib/crawler/sitemaps";
 import { env } from "@/lib/env";
 import { isInternalUrl, normalizeUrl, resolveLinkUrl } from "@/lib/utils/url";
-import type { RobotsPolicy } from "@/types/domain";
 
-export type DiscoveryProgressStage = "robots" | "sitemap" | "crawl" | "complete";
+export type DiscoveryProgressStage = "sitemap" | "crawl" | "complete";
 
 export interface DiscoveryProgress {
   stage: DiscoveryProgressStage;
@@ -24,13 +22,11 @@ export interface DiscoveryOptions {
   baseUrl: string;
   maxPages: number;
   maxRunMinutes: number;
-  robotsPolicy: RobotsPolicy;
   onProgress?: (progress: DiscoveryProgress) => Promise<void> | void;
 }
 
 export interface DiscoveryResult {
   urls: string[];
-  robotsRules: RobotsRules;
   sources: {
     sitemapCount: number;
     crawlCount: number;
@@ -55,8 +51,6 @@ async function crawlFallback(
   baseUrl: string,
   maxPages: number,
   maxRunMinutes: number,
-  robotsRules: RobotsRules,
-  robotsPolicy: RobotsPolicy,
   onProgress: DiscoveryOptions["onProgress"]
 ): Promise<string[]> {
   const visited = new Set<string>();
@@ -66,10 +60,7 @@ async function crawlFallback(
 
   const startedAt = Date.now();
   const maxRunMs = maxRunMinutes * 60 * 1000;
-  const crawlDelayMs =
-    robotsPolicy === "respect" && robotsRules.crawlDelaySeconds !== null
-      ? robotsRules.crawlDelaySeconds * 1000
-      : Math.ceil(1000 / Math.max(env.RATE_LIMIT_PER_SECOND, 0.1));
+  const crawlDelayMs = Math.ceil(1000 / Math.max(env.RATE_LIMIT_PER_SECOND, 0.1));
 
   let seed: string;
   try {
@@ -110,17 +101,6 @@ async function crawlFallback(
     }
 
     visited.add(currentUrl);
-
-    if (robotsPolicy === "respect" && !isAllowedByRobots(currentUrl, robotsRules)) {
-      await emitDiscoveryProgress(onProgress, {
-        stage: "crawl",
-        discoveredCount: discovered.size,
-        visitedPages: visited.size,
-        queuedPages: queue.length,
-        currentUrl
-      });
-      continue;
-    }
 
     try {
       const response = await fetch(currentUrl, {
@@ -181,10 +161,6 @@ async function crawlFallback(
           return;
         }
 
-        if (robotsPolicy === "respect" && !isAllowedByRobots(resolved, robotsRules)) {
-          return;
-        }
-
         seen.add(resolved);
         queue.push(resolved);
       });
@@ -213,43 +189,19 @@ async function crawlFallback(
 }
 
 export async function discoverDocsUrls(options: DiscoveryOptions): Promise<DiscoveryResult> {
-  await emitDiscoveryProgress(options.onProgress, {
-    stage: "robots",
-    discoveredCount: 0
+  const sitemapResult = await discoverSitemapUrls(options.baseUrl, [], options.maxPages, {
+    onProgress: async (progress) => {
+      await emitDiscoveryProgress(options.onProgress, {
+        stage: "sitemap",
+        discoveredCount: progress.discoveredUrls,
+        currentUrl: progress.sitemapUrl,
+        visitedSitemaps: progress.visitedSitemaps,
+        queuedSitemaps: progress.queuedSitemaps
+      });
+    }
   });
 
-  const robotsRules =
-    options.robotsPolicy === "respect"
-      ? await fetchRobotsRules(options.baseUrl)
-      : {
-          disallow: [],
-          allow: [],
-          crawlDelaySeconds: null,
-          sitemaps: []
-        };
-
-  const sitemapResult = await discoverSitemapUrls(
-    options.baseUrl,
-    robotsRules.sitemaps,
-    options.maxPages,
-    {
-      onProgress: async (progress) => {
-        await emitDiscoveryProgress(options.onProgress, {
-          stage: "sitemap",
-          discoveredCount: progress.discoveredUrls,
-          currentUrl: progress.sitemapUrl,
-          visitedSitemaps: progress.visitedSitemaps,
-          queuedSitemaps: progress.queuedSitemaps
-        });
-      }
-    }
-  );
-
-  const scopedSitemapUrls = sitemapResult.urls.filter((url) => isInternalUrl(url, options.baseUrl));
-  const sitemapUrls =
-    options.robotsPolicy === "respect"
-      ? scopedSitemapUrls.filter((url) => isAllowedByRobots(url, robotsRules))
-      : scopedSitemapUrls;
+  const sitemapUrls = sitemapResult.urls.filter((url) => isInternalUrl(url, options.baseUrl));
 
   const remainingCapacity = Math.max(0, options.maxPages - sitemapUrls.length);
 
@@ -259,8 +211,6 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
       options.baseUrl,
       remainingCapacity > 0 ? remainingCapacity : options.maxPages,
       options.maxRunMinutes,
-      robotsRules,
-      options.robotsPolicy,
       options.onProgress
     );
   }
@@ -278,7 +228,6 @@ export async function discoverDocsUrls(options: DiscoveryOptions): Promise<Disco
 
   return {
     urls: merged,
-    robotsRules,
     sources: {
       sitemapCount: sitemapUrls.length,
       crawlCount: fallbackUrls.length

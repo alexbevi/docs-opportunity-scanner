@@ -70,7 +70,7 @@ async function fetchXml(url: string): Promise<string | null> {
 
 export async function discoverSitemapUrls(
   baseUrl: string,
-  robotsSitemaps: string[],
+  seedSitemaps: string[],
   maxPages: number,
   options: SitemapDiscoveryOptions = {}
 ): Promise<SitemapDiscoveryResult> {
@@ -78,9 +78,9 @@ export async function discoverSitemapUrls(
   const visitedSitemaps = new Set<string>();
   const sitemapQueue: string[] = [];
 
-  for (const robotsSitemap of robotsSitemaps) {
+  for (const seedSitemap of seedSitemaps) {
     try {
-      sitemapQueue.push(normalizeUrl(robotsSitemap));
+      sitemapQueue.push(normalizeUrl(seedSitemap));
     } catch {
       // Ignore malformed URLs.
     }

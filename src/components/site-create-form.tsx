@@ -5,12 +5,11 @@ import { useRouter } from "next/navigation";
 import { Variant as BannerVariant } from "@leafygreen-ui/banner";
 import { Variant as ButtonVariant } from "@leafygreen-ui/button";
 
-import { LgBanner, LgButton, LgCard, LgH2, LgOption, LgSelect, LgTextInput } from "@/components/leafygreen-compat";
+import { LgBanner, LgButton, LgCard, LgH2, LgTextInput } from "@/components/leafygreen-compat";
 
 interface CreateSiteFormState {
   name: string;
   baseUrl: string;
-  robotsPolicy: "respect" | "ignore";
   scheduleCron: string;
   maxPages: string;
   maxRunMinutes: string;
@@ -19,7 +18,6 @@ interface CreateSiteFormState {
 const initialFormState: CreateSiteFormState = {
   name: "",
   baseUrl: "",
-  robotsPolicy: "respect",
   scheduleCron: "",
   maxPages: "2000",
   maxRunMinutes: "60"
@@ -49,7 +47,6 @@ export function SiteCreateForm() {
     const payload = {
       name: form.name.trim(),
       baseUrl: form.baseUrl.trim(),
-      robotsPolicy: form.robotsPolicy,
       scheduleCron: form.scheduleCron.trim() || null,
       maxPages: Number.isFinite(parsedMaxPages) && parsedMaxPages > 0 ? parsedMaxPages : 2000,
       maxRunMinutes: Number.isFinite(parsedMaxRunMinutes) && parsedMaxRunMinutes > 0 ? parsedMaxRunMinutes : 60,
@@ -101,16 +98,6 @@ export function SiteCreateForm() {
             value={form.baseUrl}
             onChange={(event: ChangeEvent<HTMLInputElement>) => setField("baseUrl", event.currentTarget.value)}
           />
-          <LgSelect
-            id="site-robots-policy"
-            label="Robots Policy"
-            name="robotsPolicy"
-            value={form.robotsPolicy}
-            onChange={(value: string) => setField("robotsPolicy", value as CreateSiteFormState["robotsPolicy"])}
-          >
-            <LgOption value="respect">Respect robots.txt</LgOption>
-            <LgOption value="ignore">Ignore robots.txt</LgOption>
-          </LgSelect>
           <LgTextInput
             id="site-schedule"
             label="Daily Schedule (Cron, optional)"

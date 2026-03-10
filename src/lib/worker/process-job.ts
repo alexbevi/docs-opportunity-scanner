@@ -283,7 +283,6 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
       baseUrl: site.baseUrl,
       maxPages: site.maxPages,
       maxRunMinutes: site.maxRunMinutes,
-      robotsPolicy: site.robotsPolicy,
       onProgress: async (progress) => {
         await emitDiscoveryProgress(progress);
         await ensureNotCancelledDuringDiscovery();
@@ -348,12 +347,7 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
       try {
         await ensureNotCancelled();
 
-        const fetched = await fetchPageWithRetries(url, {
-          crawlDelayMs:
-            site.robotsPolicy === "respect" && discovery.robotsRules.crawlDelaySeconds
-              ? discovery.robotsRules.crawlDelaySeconds * 1000
-              : undefined
-        });
+        const fetched = await fetchPageWithRetries(url);
 
         pagesFetched += 1;
 
