@@ -63,7 +63,9 @@ async function getDashboardRows() {
     getScanJobsCollection()
   ]);
 
-  const sites = await sitesCollection.find({}).sort({ createdAt: -1 }).toArray();
+  const sites = (await sitesCollection.find({}).toArray()).sort((left, right) =>
+    left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
+  );
 
   return Promise.all(
     sites.map(async (site) => {

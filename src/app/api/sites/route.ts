@@ -23,7 +23,9 @@ export async function GET() {
       getAlertsCollection()
     ]);
 
-    const siteDocs = await sites.find({}).sort({ createdAt: -1 }).toArray();
+    const siteDocs = (await sites.find({}).toArray()).sort((left, right) =>
+      left.name.localeCompare(right.name, undefined, { sensitivity: "base" })
+    );
 
     const items = await Promise.all(
       siteDocs.map(async (site) => {
