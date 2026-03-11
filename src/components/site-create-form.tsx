@@ -100,7 +100,7 @@ export function SiteCreateForm() {
           />
           <LgTextInput
             id="site-schedule"
-            label="Daily Schedule (Cron, optional)"
+            label="Scraping Schedule"
             optional
             placeholder="0 6 * * *"
             value={form.scheduleCron}
