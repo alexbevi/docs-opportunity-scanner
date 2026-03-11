@@ -27,6 +27,7 @@ import {
 import { ensureAppSetup } from "@/lib/api/bootstrap";
 import { parseObjectId } from "@/lib/api/validation";
 import { ensureGlobalRuleset } from "@/lib/rules/defaults";
+import { applyExcludedSnapshotFilter, normalizeExcludedFilter } from "@/lib/snapshots/excluded-filter";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ interface PageProps {
     classification?: string;
     tech?: string;
     changed?: string;
+    excluded?: string;
     runId?: string;
   }>;
 }
@@ -190,6 +192,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
   const selectedRun = filters.runId
     ? runs.find((run) => run._id?.toHexString() === filters.runId)
     : runs[0];
+  const excludedFilter = normalizeExcludedFilter(filters.excluded);
 
   const snapshotsQuery: Record<string, unknown> = {
     siteId: siteObjectId,
@@ -207,6 +210,8 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
   if (filters.tech) {
     snapshotsQuery[`mentionCounts.${filters.tech}`] = { $gt: 0 };
   }
+
+  applyExcludedSnapshotFilter(snapshotsQuery, excludedFilter);
 
   const snapshots = selectedRun?._id
     ? await snapshotsCollection
@@ -521,6 +526,14 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
               <option value="true">Changed Only</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="excluded">Excluded Pages</label>
+            <select id="excluded" name="excluded" defaultValue={excludedFilter}>
+              <option value="hide">Hide Excluded</option>
+              <option value="include">Include Excluded</option>
+              <option value="only">Only Excluded</option>
+            </select>
+          </div>
           <div style={{ alignSelf: "end" }}>
             <button type="submit">Apply Filters</button>
           </div>
@@ -535,6 +548,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                 <th>Mongo</th>
                 <th>Competitors</th>
                 <th>Changed</th>
+                <th>Excluded</th>
                 <th>Fetched</th>
               </tr>
             </thead>
@@ -555,12 +569,13 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
                   <td>{snapshot.mentionCounts[PRIMARY_TECH_ID] ?? 0}</td>
                   <td>{competitorTotal(snapshot.mentionCounts)}</td>
                   <td>{snapshot.diff.changed ? "Yes" : "No"}</td>
+                  <td>{snapshot.excluded === true ? "Yes" : "No"}</td>
                   <td>{new Date(snapshot.fetchedAt).toLocaleString()}</td>
                 </tr>
               ))}
               {snapshots.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="muted">
+                  <td colSpan={7} className="muted">
                     No pages found for the selected filters.
                   </td>
                 </tr>

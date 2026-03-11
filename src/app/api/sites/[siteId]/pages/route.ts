@@ -9,6 +9,7 @@ import {
   getPageSnapshotsCollection,
   getScanRunsCollection
 } from "@/lib/db/collections";
+import { applyExcludedSnapshotFilter } from "@/lib/snapshots/excluded-filter";
 
 interface Params {
   params: Promise<{ siteId: string }>;
@@ -27,6 +28,7 @@ export async function GET(request: NextRequest, context: Params) {
     const classification = request.nextUrl.searchParams.get("classification");
     const tech = request.nextUrl.searchParams.get("tech");
     const changed = request.nextUrl.searchParams.get("changed");
+    const excluded = request.nextUrl.searchParams.get("excluded");
     const runIdParam = request.nextUrl.searchParams.get("runId");
 
     const runs = await getScanRunsCollection();
@@ -69,6 +71,8 @@ export async function GET(request: NextRequest, context: Params) {
       query[`mentionCounts.${tech}`] = { $gt: 0 };
     }
 
+    applyExcludedSnapshotFilter(query, excluded);
+
     const items = await snapshots
       .find(query)
       .sort({ [`mentionCounts.${PRIMARY_TECH_ID}`]: -1, canonicalUrl: 1 })
@@ -81,6 +85,8 @@ export async function GET(request: NextRequest, context: Params) {
       title: item.title,
       classification: item.classification,
       competitorOnly: item.competitorOnly,
+      excluded: item.excluded === true,
+      excludedAt: item.excludedAt ?? null,
       mongoMentions: item.mentionCounts[PRIMARY_TECH_ID] ?? 0,
       competitorMentions: competitorTotal(item.mentionCounts),
       mentionCounts: item.mentionCounts,

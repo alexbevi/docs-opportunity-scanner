@@ -128,55 +128,55 @@ export default async function HomePage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ site, latestRun, openAlertCount, hasActiveJob, activeJobStatus }) => (
-                <tr key={site._id?.toHexString()}>
-                  <td className="site-cell">
-                    {site._id ? (
-                      <SiteNameInlineEditor siteId={site._id.toHexString()} name={site.name} />
-                    ) : (
-                      <Link href={`/sites/${site._id?.toHexString()}`}>{site.name}</Link>
-                    )}
-                    <a href={site.baseUrl} target="_blank" rel="noreferrer">
-                      {site.baseUrl}
-                    </a>
-                  </td>
-                  <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
-                  <td className="progress-cell">
-                    {site._id ? (
-                      <SiteRunProgressInline
-                        siteId={site._id.toHexString()}
+              {rows.map(({ site, latestRun, openAlertCount, hasActiveJob, activeJobStatus }) => {
+                const siteId = site._id?.toHexString();
+
+                return (
+                  <tr key={siteId ?? site.baseUrl}>
+                    <td className="site-cell">
+                      {siteId ? (
+                        <SiteNameInlineEditor siteId={siteId} name={site.name} />
+                      ) : (
+                        <Link href={site.baseUrl}>{site.name}</Link>
+                      )}
+                      <a href={site.baseUrl} target="_blank" rel="noreferrer">
+                        {site.baseUrl}
+                      </a>
+                    </td>
+                    <td>{latestRun?.startedAt ? new Date(latestRun.startedAt).toLocaleString() : "Never"}</td>
+                    <td className="progress-cell">
+                      {siteId ? (
+                        <SiteRunProgressInline
+                          siteId={siteId}
+                          initialRun={toInlineRunPayload(latestRun)}
+                          initialHasActiveJob={hasActiveJob}
+                          initialActiveJobStatus={activeJobStatus}
+                        />
+                      ) : null}
+                    </td>
+                    <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
+                    {siteId ? (
+                      <SiteRunSummaryCells
+                        siteId={siteId}
                         initialRun={toInlineRunPayload(latestRun)}
                         initialHasActiveJob={hasActiveJob}
-                        initialActiveJobStatus={activeJobStatus}
                       />
-                    ) : null}
-                  </td>
-                  <td>{latestRun ? `${(latestRun.summaryMetrics.coverageRate * 100).toFixed(1)}%` : "-"}</td>
-                  {site._id ? (
-                    <SiteRunSummaryCells
-                      siteId={site._id.toHexString()}
-                      initialRun={toInlineRunPayload(latestRun)}
-                      initialHasActiveJob={hasActiveJob}
-                    />
-                  ) : (
-                    <>
-                      <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
-                      <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
-                      <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
-                    </>
-                  )}
-                  <td>{openAlertCount}</td>
-                  <td style={{ display: "flex", gap: 6 }}>
-                    {site._id ? (
-                      <SiteActionButtons
-                        siteId={site._id.toHexString()}
-                        siteName={site.name}
-                        initialHasActiveJob={hasActiveJob}
-                      />
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
+                    ) : (
+                      <>
+                        <td>{latestRun?.summaryMetrics.totalPages ?? latestRun?.pagesDiscovered ?? 0}</td>
+                        <td>{latestRun?.summaryMetrics.totalRelevantPages ?? latestRun?.pagesRelevant ?? 0}</td>
+                        <td>{latestRun?.summaryMetrics.pagesCompetitorOnly ?? 0}</td>
+                      </>
+                    )}
+                    <td>{openAlertCount}</td>
+                    <td style={{ display: "flex", gap: 6 }}>
+                      {siteId ? (
+                        <SiteActionButtons siteId={siteId} siteName={site.name} initialHasActiveJob={hasActiveJob} />
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="muted">

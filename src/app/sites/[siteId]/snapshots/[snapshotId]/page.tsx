@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { SnapshotExcludeButton } from "@/components/snapshot-exclude-button";
 import { SnapshotMentionViewer } from "@/components/snapshot-mention-viewer";
 import { StatusBadge } from "@/components/status-badge";
 import { UiCard } from "@/components/ui-card";
@@ -58,8 +59,13 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
   return (
     <div className="grid" style={{ gap: 12 }}>
       <UiCard as="section" className="grid" style={{ gap: 8 }}>
-        <div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
           <Link href={`/sites/${siteId}`}>Back to site</Link>
+          <SnapshotExcludeButton
+            siteId={siteId}
+            snapshotId={snapshotId}
+            excluded={snapshot.excluded === true}
+          />
         </div>
         <h1 style={{ margin: 0 }}>{snapshot.title || snapshot.canonicalUrl}</h1>
         <p className="muted" style={{ margin: 0 }}>
@@ -91,7 +97,16 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
             <span className="muted">Changed</span>
             <span className="metric-value">{snapshot.diff.changed ? "Yes" : "No"}</span>
           </div>
+          <div className="metric-box">
+            <span className="muted">Excluded</span>
+            <span className="metric-value">{snapshot.excluded === true ? "Yes" : "No"}</span>
+          </div>
         </div>
+        {snapshot.excludedAt ? (
+          <p className="muted" style={{ margin: 0 }}>
+            Excluded on {new Date(snapshot.excludedAt).toLocaleString()}
+          </p>
+        ) : null}
       </UiCard>
 
       <SnapshotMentionViewer markdown={snapshotMarkdown} mentionRows={mentionRows} techAliases={techAliases} />
@@ -119,6 +134,7 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
                 <th>Run ID</th>
                 <th>Mongo Mentions</th>
                 <th>Competitor Only</th>
+                <th>Excluded</th>
               </tr>
             </thead>
             <tbody>
@@ -128,6 +144,7 @@ export default async function SnapshotDetailPage({ params }: PageProps) {
                   <td>{item.runId.toHexString()}</td>
                   <td>{item.mentionCounts[PRIMARY_TECH_ID] ?? 0}</td>
                   <td>{item.competitorOnly ? "Yes" : "No"}</td>
+                  <td>{item.excluded === true ? "Yes" : "No"}</td>
                 </tr>
               ))}
             </tbody>

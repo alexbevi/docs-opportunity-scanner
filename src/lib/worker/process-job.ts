@@ -429,6 +429,8 @@ export async function processScanJob(job: ScanJob, options: ProcessScanJobOption
           mentionCounts,
           classification: classificationResult.classification,
           competitorOnly: classificationResult.competitorOnly,
+          excluded: false,
+          excludedAt: null,
           expressionMatches,
           excerpts,
           diff

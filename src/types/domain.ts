@@ -126,6 +126,8 @@ export interface PageSnapshot {
   mentionCounts: MentionCounts;
   classification: PageClassification;
   competitorOnly: boolean;
+  excluded?: boolean;
+  excludedAt?: Date | null;
   expressionMatches?: string[];
   excerpts: SnapshotExcerpt[];
   diff: SnapshotDiff;

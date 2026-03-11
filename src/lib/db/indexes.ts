@@ -1,3 +1,5 @@
+import type { Filter } from "mongodb";
+
 import {
   getAlertsCollection,
   getDailyMetricsCollection,
@@ -7,6 +9,7 @@ import {
   getScanRunsCollection,
   getSitesCollection
 } from "@/lib/db/collections";
+import type { Site } from "@/types/domain";
 import { normalizeSiteRoot } from "@/lib/utils/url";
 
 let initialized = false;
@@ -26,22 +29,21 @@ export async function ensureIndexes(): Promise<void> {
     getDailyMetricsCollection()
   ]);
 
+  const missingNormalizedRootFilter = {
+    $or: [
+      { normalizedRoot: { $exists: false } },
+      { normalizedRoot: null },
+      { normalizedRoot: "" }
+    ]
+  } as Filter<Site>;
+
   const sitesNeedingRoot = await sites
-    .find(
-      {
-        $or: [
-          { normalizedRoot: { $exists: false } },
-          { normalizedRoot: null },
-          { normalizedRoot: "" }
-        ]
-      },
-      {
-        projection: {
-          _id: 1,
-          baseUrl: 1
-        }
+    .find(missingNormalizedRootFilter, {
+      projection: {
+        _id: 1,
+        baseUrl: 1
       }
-    )
+    })
     .toArray();
 
   for (const site of sitesNeedingRoot) {
@@ -75,6 +77,7 @@ export async function ensureIndexes(): Promise<void> {
     runs.createIndex({ siteId: 1, startedAt: -1 }),
     runs.createIndex({ jobId: 1 }, { unique: true }),
     snapshots.createIndex({ siteId: 1, runId: 1 }),
+    snapshots.createIndex({ siteId: 1, runId: 1, excluded: 1, fetchedAt: -1 }),
     snapshots.createIndex({ siteId: 1, urlHash: 1, fetchedAt: -1 }),
     snapshots.createIndex({ siteId: 1, classification: 1, fetchedAt: -1 }),
     alerts.createIndex({ siteId: 1, status: 1, createdAt: -1 }),

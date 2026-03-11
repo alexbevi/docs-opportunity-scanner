@@ -24,7 +24,7 @@ interface UseSiteRunStateOptions<TRun extends object> {
 interface SiteRunStore {
   snapshot: SharedSiteRunSnapshot;
   listeners: Set<() => void>;
-  timerId: ReturnType<typeof window.setTimeout> | null;
+  timerId: number | null;
   inFlight: boolean;
   pollIntervalMs: number;
 }
@@ -132,8 +132,6 @@ function primeStore(siteId: string, initialOptions: InitialSiteRunSnapshotOption
     error: store.snapshot.error
   });
 
-  notifyStore(store);
-
   if (!wasPolling && shouldPollSiteRun(store.snapshot)) {
     ensureStorePolling(siteId, store, true);
   }
@@ -184,7 +182,7 @@ export function useSiteRunState<TRun extends object>({
     }),
     [initialActiveJobStatus, initialHasActiveJob, initialRun]
   );
-  const initialSnapshot = createInitialSiteRunSnapshot(initialOptions);
+  const initialSnapshot = useMemo(() => createInitialSiteRunSnapshot(initialOptions), [initialOptions]);
 
   const snapshot = useSyncExternalStore(
     (listener) => subscribeToStore(siteId, initialSnapshot, pollIntervalMs, listener),
