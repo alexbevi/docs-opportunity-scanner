@@ -28,6 +28,7 @@ import { ensureAppSetup } from "@/lib/api/bootstrap";
 import { parseObjectId } from "@/lib/api/validation";
 import { ensureGlobalRuleset } from "@/lib/rules/defaults";
 import { applyExcludedSnapshotFilter, normalizeExcludedFilter } from "@/lib/snapshots/excluded-filter";
+import { getSnapshotPagination } from "@/lib/snapshots/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,8 @@ interface PageProps {
     tech?: string;
     changed?: string;
     excluded?: string;
+    page?: string;
+    pageSize?: string;
     runId?: string;
   }>;
 }
@@ -137,6 +140,65 @@ function toRunCountsPayload(run: {
         }
       : undefined
   };
+}
+
+function buildDrilldownHref(
+  siteId: string,
+  filters: {
+    classification?: string;
+    tech?: string;
+    changed?: string;
+    excluded?: string;
+    page?: string;
+    pageSize?: string;
+    runId?: string;
+  },
+  overrides: Partial<{
+    classification: string;
+    tech: string;
+    changed: string;
+    excluded: string;
+    page: string;
+    pageSize: string;
+    runId: string;
+  }>
+): string {
+  const params = new URLSearchParams();
+  const merged = {
+    classification: filters.classification ?? "",
+    tech: filters.tech ?? "",
+    changed: filters.changed ?? "",
+    excluded: filters.excluded ?? "",
+    page: filters.page ?? "",
+    pageSize: filters.pageSize ?? "",
+    runId: filters.runId ?? "",
+    ...overrides
+  };
+
+  if (merged.runId) {
+    params.set("runId", merged.runId);
+  }
+  if (merged.classification) {
+    params.set("classification", merged.classification);
+  }
+  if (merged.tech) {
+    params.set("tech", merged.tech);
+  }
+  if (merged.changed) {
+    params.set("changed", merged.changed);
+  }
+  if (merged.excluded && merged.excluded !== "hide") {
+    params.set("excluded", merged.excluded);
+  }
+  if (merged.pageSize && merged.pageSize !== "25") {
+    params.set("pageSize", merged.pageSize);
+  }
+  if (merged.page && merged.page !== "1") {
+    params.set("page", merged.page);
+  }
+
+  const query = params.toString();
+  return query.length > 0 ? `/sites/${siteId}?${query}` : `/sites/${siteId}`;
 }
 
 export default async function SiteDetailPage({ params, searchParams }: PageProps) {
@@ -213,12 +275,21 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
 
   applyExcludedSnapshotFilter(snapshotsQuery, excludedFilter);
 
+  const snapshotCount = selectedRun?._id ? await snapshotsCollection.countDocuments(snapshotsQuery) : 0;
+  const snapshotPagination = getSnapshotPagination(snapshotCount, filters.page, filters.pageSize);
   const snapshots = selectedRun?._id
-    ? await snapshotsCollection
-        .find(snapshotsQuery)
-        .sort({ [`mentionCounts.${PRIMARY_TECH_ID}`]: -1, canonicalUrl: 1 })
-        .limit(500)
-        .toArray()
+    ? await (async () => {
+        const cursor = snapshotsCollection
+          .find(snapshotsQuery)
+          .sort({ [`mentionCounts.${PRIMARY_TECH_ID}`]: -1, canonicalUrl: 1 })
+          .skip(snapshotPagination.skip);
+
+        if (snapshotPagination.pageSize !== null) {
+          cursor.limit(snapshotPagination.pageSize);
+        }
+
+        return cursor.toArray();
+      })()
     : [];
 
   const openAlerts = await alertsCollection
@@ -488,6 +559,7 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
         <h2 className="card-title">Page Drilldown</h2>
 
         <form method="GET" className="form-grid">
+          <input type="hidden" name="page" value="1" />
           <div>
             <label htmlFor="runId">Run</label>
             <select id="runId" name="runId" defaultValue={filters.runId ?? selectedRun?._id?.toHexString() ?? ""}>
@@ -534,10 +606,66 @@ export default async function SiteDetailPage({ params, searchParams }: PageProps
               <option value="only">Only Excluded</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="pageSize">Results Per Page</label>
+            <select id="pageSize" name="pageSize" defaultValue={snapshotPagination.pageSizeParam}>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">All</option>
+            </select>
+          </div>
           <div style={{ alignSelf: "end" }}>
             <button type="submit">Apply Filters</button>
           </div>
         </form>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap"
+          }}
+        >
+          <p className="muted" style={{ margin: 0 }}>
+            {snapshotPagination.totalItems === 0
+              ? "Showing 0 results"
+              : `Showing ${snapshotPagination.startItem}-${snapshotPagination.endItem} of ${snapshotPagination.totalItems}`}
+          </p>
+          {snapshotPagination.totalItems > 0 ? (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <span className="muted">
+                Page {snapshotPagination.page} of {snapshotPagination.totalPages}
+              </span>
+              {snapshotPagination.page > 1 ? (
+                <Link
+                  href={buildDrilldownHref(siteId, filters, {
+                    page: String(snapshotPagination.page - 1),
+                    pageSize: snapshotPagination.pageSizeParam
+                  })}
+                >
+                  Previous
+                </Link>
+              ) : (
+                <span className="muted">Previous</span>
+              )}
+              {snapshotPagination.page < snapshotPagination.totalPages ? (
+                <Link
+                  href={buildDrilldownHref(siteId, filters, {
+                    page: String(snapshotPagination.page + 1),
+                    pageSize: snapshotPagination.pageSizeParam
+                  })}
+                >
+                  Next
+                </Link>
+              ) : (
+                <span className="muted">Next</span>
+              )}
+            </div>
+          ) : null}
+        </div>
 
         <div className="table-wrap">
           <table>
